@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { wsService } from './websocket';
-import { User, Conversation, Message, Notification, Suggestion, ServerMessage, GroupMember, TypingIndicator, getAvatarGradient } from './types';
+import { User, Conversation, Message, MessageAttachment, Notification, Suggestion, ServerMessage, GroupMember, TypingIndicator, getAvatarGradient } from './types';
 import { CreateGroupModal } from './components/CreateGroupModal';
 import { GroupMembersModal } from './components/GroupMembersModal';
 import { TopNav } from './components/TopNav';
@@ -42,6 +42,11 @@ function App() {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const touchTimerRef = useRef<any>(null);
 
+  // Image & Document Attachment State
+  const [pendingAttachment, setPendingAttachment] = useState<MessageAttachment | null>(null);
+  const [lightboxImage, setLightboxImage] = useState<MessageAttachment | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   // ==========================================
   // Real-Time Stale-Closure Prevention Refs
   // ==========================================
@@ -61,12 +66,12 @@ function App() {
     if (savedUser && !currentUser) {
       wsService.connect().then(() => {
         wsService.send({ type: 'auth', username: savedUser, pin: savedPin });
-      }).catch(() => {});
+      }).catch(() => { });
     }
   }, []);
 
   // Stable message dispatcher: Always calls the freshest handleServerMessage
-  const handleServerMessageRef = useRef<(msg: ServerMessage) => void>(() => {});
+  const handleServerMessageRef = useRef<(msg: ServerMessage) => void>(() => { });
 
   useEffect(() => {
     const unsubMsg = wsService.onMessage((msg) => {
@@ -478,7 +483,7 @@ function App() {
           const isCurrentActive = curActive === conv.id;
           const previewText = msg.kind === 'collaborative_fillin'
             ? '📋 Live Fill-in Message'
-            : (msg.text || msg.content || 'New message');
+            : (msg.text || msg.content || (msg.attachment ? (msg.attachment.category === 'image' ? `🖼️ ${msg.attachment.fileName}` : `📄 ${msg.attachment.fileName}`) : 'New message'));
 
           return {
             ...conv,
@@ -570,13 +575,73 @@ function App() {
     }, 2000);
   };
 
+  const formatFileSize = (bytes: number) => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  };
+
+  const getDocIcon = (fileName: string, mimeType: string) => {
+    const lower = fileName.toLowerCase();
+    if (mimeType.includes('pdf') || lower.endsWith('.pdf')) return '📕';
+    if (lower.endsWith('.doc') || lower.endsWith('.docx')) return '📘';
+    if (lower.endsWith('.xls') || lower.endsWith('.xlsx') || lower.endsWith('.csv')) return '📗';
+    if (lower.endsWith('.ppt') || lower.endsWith('.pptx')) return '📙';
+    if (lower.endsWith('.zip') || lower.endsWith('.rar') || lower.endsWith('.7z')) return '🗜️';
+    return '📄';
+  };
+
+  const attachFile = (file: File) => {
+    const maxBytes = 5 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      alert('File is too large. Maximum supported size is 5 MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!dataUrl) return;
+      const mimeType = file.type || 'application/octet-stream';
+      setPendingAttachment({
+        fileName: file.name || 'attachment',
+        mimeType,
+        fileSize: file.size,
+        category: mimeType.startsWith('image/') ? 'image' : 'document',
+        dataUrl
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) attachFile(file);
+    e.target.value = '';
+  };
+
+  const handleComposerPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].kind === 'file') {
+        const file = items[i].getAsFile();
+        if (file) {
+          e.preventDefault();
+          attachFile(file);
+          return;
+        }
+      }
+    }
+  };
+
   const handleSendMessage = () => {
     const activeId = activeConversationRef.current;
-    if (!messageInput.trim() || !activeId) return;
+    if ((!messageInput.trim() && !pendingAttachment) || !activeId) return;
     wsService.send({
       type: 'message',
       conversationId: activeId,
-      text: messageInput.trim()
+      text: messageInput.trim(),
+      ...(pendingAttachment ? { attachment: pendingAttachment } : {})
     });
 
     if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
@@ -587,6 +652,7 @@ function App() {
     });
 
     setMessageInput('');
+    setPendingAttachment(null);
   };
 
   // ==========================================
@@ -1156,7 +1222,62 @@ function App() {
                             {isDeleted ? (
                               <span className="deleted-message-text">🚫 This message was deleted</span>
                             ) : (
-                              <span className="bubble-text">{msg.text || msg.content}</span>
+                              <>
+                                {msg.attachment && msg.attachment.category === 'image' && (
+                                  <div className="message-attachment-image-wrap">
+                                    <img
+                                      src={msg.attachment.dataUrl}
+                                      alt={msg.attachment.fileName}
+                                      className="message-image-preview"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setLightboxImage(msg.attachment!);
+                                      }}
+                                      title="Click to view full image"
+                                    />
+                                    <div className="image-caption-bar">
+                                      <span className="att-file-name" title={msg.attachment.fileName}>
+                                        {msg.attachment.fileName}
+                                      </span>
+                                      <a
+                                        href={msg.attachment.dataUrl}
+                                        download={msg.attachment.fileName}
+                                        className="att-download-link"
+                                        onClick={(e) => e.stopPropagation()}
+                                        title="Download image"
+                                      >
+                                        ⬇
+                                      </a>
+                                    </div>
+                                  </div>
+                                )}
+                                {msg.attachment && msg.attachment.category === 'document' && (
+                                  <div className="message-document-card" onClick={(e) => e.stopPropagation()}>
+                                    <div className="doc-card-icon">
+                                      {getDocIcon(msg.attachment.fileName, msg.attachment.mimeType)}
+                                    </div>
+                                    <div className="doc-card-meta">
+                                      <span className="doc-card-name" title={msg.attachment.fileName}>
+                                        {msg.attachment.fileName}
+                                      </span>
+                                      <span className="doc-card-size">
+                                        {formatFileSize(msg.attachment.fileSize)}
+                                      </span>
+                                    </div>
+                                    <a
+                                      href={msg.attachment.dataUrl}
+                                      download={msg.attachment.fileName}
+                                      className="doc-download-btn"
+                                      title="Download document"
+                                    >
+                                      ⬇
+                                    </a>
+                                  </div>
+                                )}
+                                {(msg.text || msg.content) && (
+                                  <span className="bubble-text">{msg.text || msg.content}</span>
+                                )}
+                              </>
                             )}
                           </div>
                           <div className="message-time">
@@ -1193,7 +1314,49 @@ function App() {
                 </div>
               )}
 
+              {pendingAttachment && (
+                <div className="pending-attachment-bar">
+                  <div className="pending-att-preview">
+                    {pendingAttachment.category === 'image' ? (
+                      <img src={pendingAttachment.dataUrl} alt={pendingAttachment.fileName} className="pending-att-thumb" />
+                    ) : (
+                      <span className="pending-att-doc-icon">
+                        {getDocIcon(pendingAttachment.fileName, pendingAttachment.mimeType)}
+                      </span>
+                    )}
+                    <div className="pending-att-info">
+                      <span className="pending-att-name">{pendingAttachment.fileName}</span>
+                      <span className="pending-att-size">{formatFileSize(pendingAttachment.fileSize)}</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-remove-pending-att"
+                    onClick={() => setPendingAttachment(null)}
+                    title="Remove attachment"
+                  >
+                    ✕
+                  </button>
+                </div>
+              )}
+
               <div className="message-composer">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  hidden
+                  accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.json,.md"
+                  onChange={handleFileSelect}
+                />
+                <button
+                  type="button"
+                  className="btn-attach-file"
+                  onClick={() => fileInputRef.current?.click()}
+                  title="Share Image or Document (Max 5 MB)"
+                  aria-label="Attach image or document"
+                >
+                  📎
+                </button>
                 <button
                   type="button"
                   className="btn-create-fillable"
@@ -1204,9 +1367,10 @@ function App() {
                 </button>
                 <input
                   type="text"
-                  placeholder="Type a message..."
+                  placeholder={pendingAttachment ? 'Add a caption (optional)...' : 'Type a message...'}
                   value={messageInput}
                   onChange={handleInputChange}
+                  onPaste={handleComposerPaste}
                   onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
                 />
                 <button className="btn-send-message" onClick={handleSendMessage}>
@@ -1361,6 +1525,35 @@ function App() {
         onDeleteForMe={handleDeleteForMe}
         onDeleteForEveryone={handleDeleteForEveryone}
       />
+
+      {/* Image Lightbox Modal */}
+      {lightboxImage && (
+        <div className="image-lightbox-overlay" onClick={() => setLightboxImage(null)}>
+          <div className="image-lightbox-content" onClick={(e) => e.stopPropagation()}>
+            <div className="image-lightbox-header">
+              <span className="image-lightbox-title">{lightboxImage.fileName}</span>
+              <div className="image-lightbox-actions">
+                <a
+                  href={lightboxImage.dataUrl}
+                  download={lightboxImage.fileName}
+                  className="btn-lightbox-download"
+                >
+                  ⬇ Download
+                </a>
+                <button
+                  type="button"
+                  className="btn-lightbox-close"
+                  onClick={() => setLightboxImage(null)}
+                  aria-label="Close preview"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+            <img src={lightboxImage.dataUrl} alt={lightboxImage.fileName} className="image-lightbox-img" />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

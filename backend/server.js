@@ -325,6 +325,9 @@ function initSchema() {
     if (!msgCols.some(c => c.name === 'kind')) {
       db.exec("ALTER TABLE messages ADD COLUMN kind TEXT DEFAULT 'text'");
     }
+    if (!msgCols.some(c => c.name === 'attachment_json')) {
+      db.exec("ALTER TABLE messages ADD COLUMN attachment_json TEXT");
+    }
     db.exec("CREATE INDEX IF NOT EXISTS idx_messages_conv_seq ON messages (conversation_id, seq)");
   } catch (e) {}
 
@@ -699,6 +702,12 @@ function formatMessageForUser(rawMsg, userId) {
     kind: rawMsg.kind || 'text'
   };
 
+  if (rawMsg.attachment_json && rawMsg.kind !== 'deleted') {
+    try {
+      msgObj.attachment = JSON.parse(rawMsg.attachment_json);
+    } catch (e) {}
+  }
+
   if (rawMsg.kind === 'collaborative_fillin') {
     msgObj.fillable = getFillablePayload(rawMsg.id, userId);
   }
@@ -989,7 +998,7 @@ function handleDeleteMessage(session, msg) {
     }
 
     const now = ts();
-    db.prepare("UPDATE messages SET text = '🚫 This message was deleted', kind = 'deleted' WHERE id = ?").run(messageId);
+    db.prepare("UPDATE messages SET text = '🚫 This message was deleted', kind = 'deleted', attachment_json = NULL WHERE id = ?").run(messageId);
 
     if (rawMsg.kind === 'collaborative_fillin') {
       db.prepare("UPDATE collaborative_messages SET status = 'cancelled', updated_at = ? WHERE message_id = ?").run(now, messageId);
@@ -1010,8 +1019,31 @@ function handleSendMessage(session, msg) {
   const { socket } = session;
   const conversationId = msg.conversationId;
   const text = (msg.text || msg.content || '').trim();
+  const rawAtt = msg.attachment;
 
-  if (!conversationId || !text || text.length > 4000) {
+  let cleanAttachment = null;
+  if (rawAtt && typeof rawAtt === 'object') {
+    const fileName = String(rawAtt.fileName || '').trim().slice(0, 255);
+    const mimeType = String(rawAtt.mimeType || 'application/octet-stream').trim().slice(0, 128);
+    const fileSize = Number(rawAtt.fileSize || 0);
+    const dataUrl = typeof rawAtt.dataUrl === 'string' ? rawAtt.dataUrl : '';
+
+    if (!fileName || !dataUrl.startsWith('data:') || fileSize <= 0 || fileSize > 5 * 1024 * 1024 || dataUrl.length > 8 * 1024 * 1024) {
+      sendError(socket, 'Invalid attachment or file exceeds 5 MB limit');
+      return;
+    }
+
+    const category = mimeType.startsWith('image/') ? 'image' : 'document';
+    cleanAttachment = {
+      fileName,
+      mimeType,
+      fileSize,
+      category,
+      dataUrl
+    };
+  }
+
+  if (!conversationId || (!text && !cleanAttachment) || text.length > 4000) {
     sendError(socket, 'Invalid message');
     return;
   }
@@ -1024,11 +1056,13 @@ function handleSendMessage(session, msg) {
   const msgId = generateId('msg');
   const seq = allocateSeq(conversationId);
   const now = ts();
+  const kind = cleanAttachment ? cleanAttachment.category : 'text';
+  const attachmentJson = cleanAttachment ? JSON.stringify(cleanAttachment) : null;
 
   db.prepare(`
-    INSERT INTO messages (id, conversation_id, from_user_id, text, timestamp, seq, kind)
-    VALUES (?, ?, ?, ?, ?, ?, 'text')
-  `).run(msgId, conversationId, session.userId, text, now, seq);
+    INSERT INTO messages (id, conversation_id, from_user_id, text, timestamp, seq, kind, attachment_json)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(msgId, conversationId, session.userId, text, now, seq, kind, attachmentJson);
 
   const messageObj = {
     type: 'message',
@@ -1041,7 +1075,8 @@ function handleSendMessage(session, msg) {
     timestamp: now,
     createdAt: now,
     seq,
-    kind: 'text'
+    kind,
+    ...(cleanAttachment ? { attachment: cleanAttachment } : {})
   };
 
   broadcastToConversation(conversationId, messageObj);
@@ -1067,6 +1102,13 @@ function handleFetchConversations(session) {
     }
 
     const lastMsg = db.prepare('SELECT * FROM messages WHERE conversation_id = ? AND id NOT IN (SELECT message_id FROM deleted_messages_for_me WHERE user_id = ?) ORDER BY seq DESC, timestamp DESC LIMIT 1').get(conv.id, session.userId);
+    let lastPreview = lastMsg ? lastMsg.text : null;
+    if (lastMsg && !lastPreview && lastMsg.attachment_json) {
+      try {
+        const att = JSON.parse(lastMsg.attachment_json);
+        lastPreview = att.category === 'image' ? `🖼️ ${att.fileName}` : `📄 ${att.fileName}`;
+      } catch (e) {}
+    }
 
     return {
       id: conv.id,
@@ -1074,7 +1116,7 @@ function handleFetchConversations(session) {
       name: displayName,
       creatorId: conv.creator_id,
       createdAt: conv.created_at,
-      lastMessage: lastMsg ? lastMsg.text : null,
+      lastMessage: lastPreview,
       lastMessageTime: lastMsg ? lastMsg.timestamp : null,
       lastMessageFrom: lastMsg ? lastMsg.from_user_id : null,
       unreadCount: 0

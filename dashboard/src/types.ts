@@ -24,6 +24,14 @@ export interface Conversation {
   participants?: User[];
 }
 
+export interface MessageAttachment {
+  fileName: string;
+  mimeType: string;
+  fileSize: number;
+  category: 'image' | 'document';
+  dataUrl: string;
+}
+
 export interface Message {
   id: string;
   conversationId: string;
@@ -35,6 +43,7 @@ export interface Message {
   content?: string;
   createdAt?: number;
   kind?: string;
+  attachment?: MessageAttachment;
   fillable?: FillableMessagePayload;
   isDeleted?: boolean;
   deletedForEveryone?: boolean;
