@@ -4641,3 +4641,423 @@
   border-color: #e2e8f0;
   color: #0f172a;
 }
+
+
+/* ==========================================
+   Builder Classes & Complete Light Mode Polish
+   ========================================== */
+.builder-mode-tabs {
+  display: flex;
+  border-bottom: 1px solid #30363d;
+  padding: 0 18px;
+  background: #161b22;
+}
+
+.builder-mode-tab {
+  padding: 10px 16px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: #8b949e;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.builder-mode-tab.active {
+  border-bottom-color: #58a6ff;
+  color: #58a6ff;
+}
+
+.builder-freeform-box {
+  background: #0d1117;
+  border: 1px solid #30363d;
+  border-radius: 10px;
+  padding: 16px;
+}
+
+.builder-info-title {
+  font-size: 13px;
+  color: #58a6ff;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.builder-info-list {
+  font-size: 12px;
+  color: #8b949e;
+  line-height: 1.6;
+  margin-bottom: 14px;
+}
+
+.builder-assign-label {
+  font-size: 12px;
+  color: #f0f6fc;
+  font-weight: 600;
+  margin-bottom: 8px;
+  display: block;
+}
+
+/* Light Mode: Login Screen Polish */
+.login-container.theme-light .login-brand-badge {
+  background: rgba(37, 99, 235, 0.1);
+  border-color: rgba(37, 99, 235, 0.25);
+}
+
+.login-container.theme-light .brand-engine-tag {
+  color: #1d4ed8;
+}
+
+.login-container.theme-light .login-form-divider {
+  color: #64748b;
+}
+
+.login-container.theme-light .login-pin-notice {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1e3a8a;
+}
+
+.login-container.theme-light .spec-badge {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+.login-container.theme-light .login-error-banner {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+.login-container.theme-light .btn-toggle-pin {
+  color: #475569;
+}
+
+.login-container.theme-light .btn-toggle-pin:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+/* Light Mode: Chat, Header, Badges & Buttons */
+.app.theme-light .panel-toggle-btn.active {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+
+.app.theme-light .icon-toggle-btn:hover,
+.app.theme-light .panel-toggle-btn:hover {
+  background: #e2e8f0;
+  border-color: #3b82f6;
+  color: #0f172a;
+}
+
+.app.theme-light .user-profile-trigger:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+.app.theme-light .btn-members-sm {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+
+.app.theme-light .btn-members-sm:hover {
+  background: #e2e8f0;
+}
+
+.app.theme-light .add-btn {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+
+.app.theme-light .add-btn:hover {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+.app.theme-light .panel-badge-count {
+  background: #e2e8f0;
+  color: #1e293b;
+}
+
+.app.theme-light .message-sender {
+  color: #334155;
+  font-weight: 600;
+}
+
+.app.theme-light .message-time {
+  color: #64748b;
+}
+
+.app.theme-light .bubble-action-trigger {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #334155;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+}
+
+.app.theme-light .message-bubble.bubble-deleted {
+  background: #e2e8f0 !important;
+  color: #64748b !important;
+  border-color: #cbd5e1 !important;
+}
+
+.app.theme-light .deleted-message-text {
+  color: #64748b;
+}
+
+.app.theme-light .live-typing-bubble {
+  background: #ffffff;
+  border-color: #bfdbfe;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+}
+
+.app.theme-light .typing-bubble-author {
+  color: #1d4ed8;
+}
+
+.app.theme-light .typing-bubble-label,
+.app.theme-light .typing-indicator-bar {
+  color: #475569;
+  background: #f8fafc;
+  border-top-color: #e2e8f0;
+}
+
+.app.theme-light .thread-empty-state h3 {
+  color: #0f172a;
+}
+
+.app.theme-light .thread-empty-state p {
+  color: #475569;
+}
+
+/* Light Mode: Collaborative Fillable Cards */
+.app.theme-light .fillable-card-container {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.07);
+}
+
+.app.theme-light .fillable-card-container.status-finalized {
+  background: #f0fdf4;
+  border-color: #86efac;
+}
+
+.app.theme-light .fillable-card-header,
+.app.theme-light .fillable-card-footer {
+  border-color: #e2e8f0;
+}
+
+.app.theme-light .fillable-card-intro p,
+.app.theme-light .creator-name {
+  color: #0f172a;
+}
+
+.app.theme-light .fillable-progress-section {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.app.theme-light .fillable-field-item,
+.app.theme-light .fillable-dynamic-row {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.app.theme-light .field-label-text,
+.app.theme-light .field-value-display {
+  color: #0f172a;
+}
+
+.app.theme-light .btn-history-toggle {
+  border-color: #cbd5e1;
+  color: #475569;
+}
+
+.app.theme-light .btn-history-toggle:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+/* Light Mode: All Modals, Builder, Delete & Lightbox */
+.app.theme-light .delete-modal-content {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.16);
+}
+
+.app.theme-light .delete-modal-subtitle,
+.app.theme-light .delete-preview-label {
+  color: #64748b;
+}
+
+.app.theme-light .delete-preview-box {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  color: #0f172a;
+}
+
+.app.theme-light .delete-option-btn {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.app.theme-light .delete-option-btn:hover {
+  background: #eff6ff;
+  border-color: #3b82f6;
+}
+
+.app.theme-light .delete-option-btn .btn-title {
+  color: #0f172a;
+}
+
+.app.theme-light .delete-option-btn .btn-desc {
+  color: #475569;
+}
+
+.app.theme-light .delete-disabled-notice {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+.app.theme-light .builder-mode-tabs {
+  background: #f8fafc;
+  border-bottom-color: #e2e8f0;
+}
+
+.app.theme-light .builder-mode-tab {
+  color: #64748b;
+}
+
+.app.theme-light .builder-mode-tab.active {
+  color: #2563eb;
+  border-bottom-color: #2563eb;
+}
+
+.app.theme-light .builder-freeform-box {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+.app.theme-light .builder-info-title {
+  color: #2563eb;
+}
+
+.app.theme-light .builder-info-list {
+  color: #475569;
+}
+
+.app.theme-light .builder-assign-label,
+.app.theme-light .radio-label {
+  color: #0f172a;
+}
+
+.app.theme-light .builder-participant-picker {
+  background: #ffffff;
+  border-color: #cbd5e1;
+}
+
+.app.theme-light .picker-toolbar {
+  background: #f8fafc;
+  border-bottom-color: #e2e8f0;
+}
+
+.app.theme-light .picker-search-input {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.app.theme-light .btn-picker-action {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+
+.app.theme-light .picker-user-row {
+  border-bottom-color: #f1f5f9;
+}
+
+.app.theme-light .picker-user-row:hover {
+  background: #f8fafc;
+}
+
+.app.theme-light .picker-user-row.selected {
+  background: #eff6ff;
+}
+
+.app.theme-light .picker-user-name,
+.app.theme-light .user-selection-item .user-name,
+.app.theme-light .member-item .member-name {
+  color: #0f172a;
+}
+
+.app.theme-light .user-selection-item,
+.app.theme-light .member-item {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+.app.theme-light .profile-success-banner {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+}
+
+.app.theme-light .profile-hero-banner {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.app.theme-light .profile-hero-handle {
+  color: #2563eb;
+}
+
+.app.theme-light .profile-hero-status {
+  color: #475569;
+}
+
+.app.theme-light .image-lightbox-content {
+  background: #ffffff;
+  border-color: #cbd5e1;
+}
+
+.app.theme-light .image-lightbox-header {
+  border-bottom-color: #e2e8f0;
+}
+
+.app.theme-light .image-lightbox-title {
+  color: #0f172a;
+}
+
+.app.theme-light .btn-lightbox-close {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.app.theme-light .image-lightbox-img {
+  background: #f8fafc;
+}
+
+.app.theme-light ::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+.app.theme-light ::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 6px;
+}
+
+.app.theme-light ::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
