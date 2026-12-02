@@ -11,7 +11,7 @@
 **A Membership-Bound Adaptive Message Recovery System and Live Collaborative Fill-in Messaging Platform Across WebSocket and TCP Transports**
 
 **Faculty Guide:**  
-**Prof. Suvarna Patil**  
+**Prof. Vidya Gaikwad**  
 Department of Computer Engineering, Vishwakarma Institute of Technology, Pune
 
 **Institutional Reference:**  
