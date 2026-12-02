@@ -1756,6 +1756,11 @@
     min-height: 220px;
   }
 
+  .main-content.right-panel-hidden .left-panel.mobile-visible {
+    flex: 1 1 auto;
+    height: 100%;
+  }
+
   .chat-tabs {
     padding: 10px 12px;
     gap: 6px;

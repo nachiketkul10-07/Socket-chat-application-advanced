@@ -756,16 +756,31 @@ function App() {
   };
 
   const handleToggleActivity = () => {
-    if (!isMobileConversationListOpen) {
+    const isStackedView = window.innerWidth <= 1100;
+    if (isStackedView && !isMobileConversationListOpen) {
       setIsMobileConversationListOpen(true);
+      setIsRightPanelOpen(true);
+      setTimeout(() => {
+        const panel = document.querySelector('.right-panel');
+        if (panel) {
+          panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 60);
+      return;
     }
-    setIsRightPanelOpen(true);
-    setTimeout(() => {
-      const panel = document.querySelector('.right-panel');
-      if (panel) {
-        panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    setIsRightPanelOpen(prev => {
+      const next = !prev;
+      if (next && isStackedView) {
+        setTimeout(() => {
+          const panel = document.querySelector('.right-panel');
+          if (panel) {
+            panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        }, 60);
       }
-    }, 60);
+      return next;
+    });
   };
 
   const filteredConversations = conversations
@@ -934,7 +949,7 @@ function App() {
         }}
       />
 
-      <div className="main-content">
+      <div className={`main-content ${!isRightPanelOpen ? 'right-panel-hidden' : ''}`}>
         <div className={`left-panel ${isMobileConversationListOpen ? 'mobile-visible' : ''}`}>
           <div className="chat-tabs">
             <button
