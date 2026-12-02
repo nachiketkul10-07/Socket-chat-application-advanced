@@ -7,7 +7,7 @@ from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import nsdecls, qn
 
-ROOT_DIR = os.path.abspath(os.path.dirname(__file__))
+ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 DIAGRAM_DIR = os.path.join(ROOT_DIR, "docs", "diagrams")
 OUTPUT_DOCX = os.path.join(ROOT_DIR, "Socket_Chat_Application_Master_Document.docx")
 
