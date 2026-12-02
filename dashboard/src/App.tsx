@@ -515,13 +515,16 @@ function App() {
     setMessages(prev => {
       const newMap = new Map(prev);
       const convMessages = newMap.get(msg.conversationId) || [];
-      const existingIdx = convMessages.findIndex(m => m.id === msg.id);
+      const existingIdx = convMessages.findIndex(
+        m => m.id === msg.id || (msg.clientTempId && (m.clientTempId === msg.clientTempId || m.id === msg.clientTempId))
+      );
 
       if (existingIdx >= 0) {
         const updated = [...convMessages];
         updated[existingIdx] = {
           ...updated[existingIdx],
           ...msg,
+          isSending: false,
           fillable: msg.fillable || updated[existingIdx].fillable
         };
         newMap.set(msg.conversationId, updated);
@@ -718,12 +721,43 @@ function App() {
 
   const handleSendMessage = () => {
     const activeId = activeConversationRef.current;
-    if ((!messageInput.trim() && pendingAttachments.length === 0) || !activeId) return;
+    const trimmedText = messageInput.trim();
+    if ((!trimmedText && pendingAttachments.length === 0) || !activeId) return;
+
+    const clientTempId = `temp_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
+    const attachmentsToSend = [...pendingAttachments];
+
+    // WhatsApp-style optimistic message so docs/images stay visible immediately while sending
+    if (currentUserRef.current) {
+      const optimisticMsg: Message = {
+        id: clientTempId,
+        clientTempId,
+        isSending: true,
+        conversationId: activeId,
+        fromUserId: currentUserRef.current.id,
+        senderId: currentUserRef.current.id,
+        text: trimmedText,
+        content: trimmedText,
+        timestamp: Math.floor(Date.now() / 1000),
+        createdAt: Math.floor(Date.now() / 1000),
+        kind: attachmentsToSend.length > 0 ? attachmentsToSend[0].category : 'text',
+        ...(attachmentsToSend.length > 0 ? { attachments: attachmentsToSend, attachment: attachmentsToSend[0] } : {})
+      };
+
+      setMessages(prev => {
+        const newMap = new Map(prev);
+        const existing = newMap.get(activeId) || [];
+        newMap.set(activeId, [...existing, optimisticMsg]);
+        return newMap;
+      });
+    }
+
     wsService.send({
       type: 'message',
       conversationId: activeId,
-      text: messageInput.trim(),
-      ...(pendingAttachments.length > 0 ? { attachments: pendingAttachments, attachment: pendingAttachments[0] } : {})
+      text: trimmedText,
+      clientTempId,
+      ...(attachmentsToSend.length > 0 ? { attachments: attachmentsToSend, attachment: attachmentsToSend[0] } : {})
     });
 
     if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
@@ -1398,7 +1432,11 @@ function App() {
                           <div className="message-time">
                             <span>{formatTimestamp(msg.timestamp || msg.createdAt)}</span>
                             {isOwn && !isDeleted && (
-                              <span className="read-receipt-ticks" title="Delivered">✓✓</span>
+                              msg.isSending ? (
+                                <span className="sending-status-pill" title="Sending...">⏳ Sending...</span>
+                              ) : (
+                                <span className="read-receipt-ticks" title="Delivered">✓✓</span>
+                              )
                             )}
                           </div>
                         </div>

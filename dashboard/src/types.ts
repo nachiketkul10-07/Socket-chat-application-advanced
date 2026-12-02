@@ -53,6 +53,8 @@ export interface Message {
   isDeleted?: boolean;
   deletedForEveryone?: boolean;
   deletedByUsername?: string;
+  clientTempId?: string;
+  isSending?: boolean;
 }
 
 export interface Notification {

@@ -5061,3 +5061,165 @@
 .app.theme-light ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
+
+
+/* ==========================================
+   Sending Status Pill & Smooth Light Mode Patches Fix
+   ========================================== */
+.sending-status-pill {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.16);
+  padding: 1px 7px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.app.theme-light .sending-status-pill {
+  color: #1d4ed8;
+  background: #dbeafe;
+}
+
+.edit-detail-field-title {
+  color: #f8fafc;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.app.theme-light .edit-detail-field-title {
+  color: #0f172a;
+}
+
+/* Smooth transitions for theme switching */
+.app,
+.app .top-nav,
+.app .left-panel,
+.app .center-panel,
+.app .right-panel,
+.app .chat-header,
+.app .message-thread,
+.app .message-composer,
+.app .message-bubble,
+.app .conversation-item {
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+/* Fix remaining dark patches in Light Mode */
+.app.theme-light .chat-tabs,
+.app.theme-light .sidebar-action-bar {
+  background: #ffffff;
+  border-bottom-color: #e2e8f0;
+}
+
+.app.theme-light .chat-tabs button {
+  color: #64748b;
+}
+
+.app.theme-light .chat-tabs button:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.app.theme-light .chat-tabs button.active {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #2563eb;
+  box-shadow: 0 1px 3px rgba(37, 99, 235, 0.08);
+}
+
+.app.theme-light .no-conversation {
+  background: #f4f7fb;
+}
+
+.app.theme-light .no-conversation-card {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+}
+
+.app.theme-light .no-conversation-card h2 {
+  color: #0f172a;
+}
+
+.app.theme-light .no-conversation-card p {
+  color: #475569;
+}
+
+.app.theme-light .user-selection-list {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.app.theme-light .user-selection-item:hover {
+  background: #eff6ff;
+}
+
+.app.theme-light .modal-body,
+.app.theme-light .modal-footer {
+  background: #ffffff;
+  border-color: #e2e8f0;
+}
+
+.app.theme-light .btn-secondary {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+
+.app.theme-light .btn-secondary:hover {
+  background: #e2e8f0;
+}
+
+.app.theme-light .search-clear-btn {
+  color: #64748b;
+}
+
+.app.theme-light .search-clear-btn:hover {
+  color: #0f172a;
+}
+
+.app.theme-light .btn-create-fillable {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
+
+.app.theme-light .btn-create-fillable:hover {
+  background: #dbeafe;
+  border-color: #93c5fd;
+}
+
+.app.theme-light .progress-track {
+  background: #e2e8f0;
+}
+
+.app.theme-light .fillable-status-badge {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+
+.app.theme-light .fillable-dynamic-row,
+.app.theme-light .fillable-field-item {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+.app.theme-light .panel-section-header {
+  border-bottom-color: #e2e8f0;
+}
+
+.app.theme-light .empty-state {
+  color: #64748b;
+}
+
+.app.theme-light .form-group label {
+  color: #334155;
+}
+
+.app.theme-light .mobile-back-btn:hover {
+  background: #f1f5f9;
+}

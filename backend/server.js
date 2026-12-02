@@ -1122,6 +1122,7 @@ function handleSendMessage(session, msg) {
     createdAt: now,
     seq,
     kind,
+    ...(msg.clientTempId ? { clientTempId: msg.clientTempId } : {}),
     ...(cleanAttachments.length > 0 ? { attachment: cleanAttachments[0], attachments: cleanAttachments } : {})
   };
 
