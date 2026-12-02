@@ -148,6 +148,9 @@ function initSchema() {
       id TEXT PRIMARY KEY,
       username TEXT UNIQUE NOT NULL,
       pin_hash TEXT,
+      display_name TEXT,
+      bio TEXT,
+      email TEXT,
       created_at INTEGER NOT NULL,
       last_seen_at INTEGER,
       is_online INTEGER DEFAULT 0
@@ -335,6 +338,15 @@ function initSchema() {
     const userCols = db.prepare("PRAGMA table_info(users)").all();
     if (!userCols.some(c => c.name === 'pin_hash')) {
       db.exec("ALTER TABLE users ADD COLUMN pin_hash TEXT");
+    }
+    if (!userCols.some(c => c.name === 'display_name')) {
+      db.exec("ALTER TABLE users ADD COLUMN display_name TEXT");
+    }
+    if (!userCols.some(c => c.name === 'bio')) {
+      db.exec("ALTER TABLE users ADD COLUMN bio TEXT");
+    }
+    if (!userCols.some(c => c.name === 'email')) {
+      db.exec("ALTER TABLE users ADD COLUMN email TEXT");
     }
   } catch (e) {}
 
@@ -704,7 +716,14 @@ function formatMessageForUser(rawMsg, userId) {
 
   if (rawMsg.attachment_json && rawMsg.kind !== 'deleted') {
     try {
-      msgObj.attachment = JSON.parse(rawMsg.attachment_json);
+      const parsed = JSON.parse(rawMsg.attachment_json);
+      if (Array.isArray(parsed)) {
+        msgObj.attachments = parsed;
+        if (parsed.length > 0) msgObj.attachment = parsed[0];
+      } else if (parsed && typeof parsed === 'object') {
+        msgObj.attachment = parsed;
+        msgObj.attachments = [parsed];
+      }
     } catch (e) {}
   }
 
@@ -813,6 +832,7 @@ function handleMessage(session, msg) {
     case 'remove_group_member':
     case 'remove_member':         return handleRemoveGroupMember(session, msg);
     case 'leave_group':           return handleLeaveGroup(session, msg);
+    case 'update_profile':        return handleUpdateProfile(session, msg);
     case 'fetch_group_members':   return handleFetchGroupMembers(session, msg);
     case 'typing':                return handleTyping(session, msg);
     case 'delete_message':        return handleDeleteMessage(session, msg);
@@ -924,7 +944,15 @@ function handleAuth(session, msg) {
   // Dual protocol response: auth_success (dashboard) AND auth_ok (recovery test suite)
   sendLine(socket, {
     type: 'auth_success',
-    user: { id: user.id, username: user.username, isOnline: true },
+    user: {
+      id: user.id,
+      username: user.username,
+      displayName: user.display_name || '',
+      bio: user.bio || '',
+      email: user.email || '',
+      hasPin: Boolean(user.pin_hash),
+      isOnline: true
+    },
     sessionGeneration: nextGen
   });
 
@@ -1019,10 +1047,23 @@ function handleSendMessage(session, msg) {
   const { socket } = session;
   const conversationId = msg.conversationId;
   const text = (msg.text || msg.content || '').trim();
-  const rawAtt = msg.attachment;
 
-  let cleanAttachment = null;
-  if (rawAtt && typeof rawAtt === 'object') {
+  const rawList = [];
+  if (Array.isArray(msg.attachments)) {
+    rawList.push(...msg.attachments);
+  } else if (msg.attachment && typeof msg.attachment === 'object') {
+    rawList.push(msg.attachment);
+  }
+
+  if (rawList.length > 5) {
+    sendError(socket, 'Maximum 5 attachments allowed per message');
+    return;
+  }
+
+  const cleanAttachments = [];
+  let totalDataLen = 0;
+  for (const rawAtt of rawList) {
+    if (!rawAtt || typeof rawAtt !== 'object') continue;
     const fileName = String(rawAtt.fileName || '').trim().slice(0, 255);
     const mimeType = String(rawAtt.mimeType || 'application/octet-stream').trim().slice(0, 128);
     const fileSize = Number(rawAtt.fileSize || 0);
@@ -1032,18 +1073,23 @@ function handleSendMessage(session, msg) {
       sendError(socket, 'Invalid attachment or file exceeds 5 MB limit');
       return;
     }
+    totalDataLen += dataUrl.length;
+    if (totalDataLen > 16 * 1024 * 1024) {
+      sendError(socket, 'Total attachment payload too large');
+      return;
+    }
 
     const category = mimeType.startsWith('image/') ? 'image' : 'document';
-    cleanAttachment = {
+    cleanAttachments.push({
       fileName,
       mimeType,
       fileSize,
       category,
       dataUrl
-    };
+    });
   }
 
-  if (!conversationId || (!text && !cleanAttachment) || text.length > 4000) {
+  if (!conversationId || (!text && cleanAttachments.length === 0) || text.length > 4000) {
     sendError(socket, 'Invalid message');
     return;
   }
@@ -1056,8 +1102,8 @@ function handleSendMessage(session, msg) {
   const msgId = generateId('msg');
   const seq = allocateSeq(conversationId);
   const now = ts();
-  const kind = cleanAttachment ? cleanAttachment.category : 'text';
-  const attachmentJson = cleanAttachment ? JSON.stringify(cleanAttachment) : null;
+  const kind = cleanAttachments.length > 0 ? cleanAttachments[0].category : 'text';
+  const attachmentJson = cleanAttachments.length > 0 ? JSON.stringify(cleanAttachments) : null;
 
   db.prepare(`
     INSERT INTO messages (id, conversation_id, from_user_id, text, timestamp, seq, kind, attachment_json)
@@ -1076,7 +1122,7 @@ function handleSendMessage(session, msg) {
     createdAt: now,
     seq,
     kind,
-    ...(cleanAttachment ? { attachment: cleanAttachment } : {})
+    ...(cleanAttachments.length > 0 ? { attachment: cleanAttachments[0], attachments: cleanAttachments } : {})
   };
 
   broadcastToConversation(conversationId, messageObj);
@@ -1105,8 +1151,13 @@ function handleFetchConversations(session) {
     let lastPreview = lastMsg ? lastMsg.text : null;
     if (lastMsg && !lastPreview && lastMsg.attachment_json) {
       try {
-        const att = JSON.parse(lastMsg.attachment_json);
-        lastPreview = att.category === 'image' ? `🖼️ ${att.fileName}` : `📄 ${att.fileName}`;
+        const parsed = JSON.parse(lastMsg.attachment_json);
+        const list = Array.isArray(parsed) ? parsed : [parsed];
+        if (list.length === 1) {
+          lastPreview = list[0].category === 'image' ? `🖼️ ${list[0].fileName}` : `📄 ${list[0].fileName}`;
+        } else if (list.length > 1) {
+          lastPreview = `📎 ${list.length} attachments`;
+        }
       } catch (e) {}
     }
 
@@ -1160,15 +1211,92 @@ function handleFetchHistory(session, msg) {
 
 function handleFetchUsers(session) {
   const { socket } = session;
-  const allUsers = db.prepare('SELECT id, username, is_online, last_seen_at FROM users').all()
+  const allUsers = db.prepare('SELECT id, username, display_name, bio, email, is_online, last_seen_at FROM users').all()
     .map(u => ({
       id: u.id,
       username: u.username,
+      displayName: u.display_name || '',
+      bio: u.bio || '',
+      email: u.email || '',
       isOnline: Boolean(u.is_online),
       lastSeenAt: u.last_seen_at
     }));
 
   sendLine(socket, { type: 'users', users: allUsers });
+}
+
+function handleUpdateProfile(session, msg) {
+  const { socket } = session;
+  const user = getUserById(session.userId);
+  if (!user) {
+    sendLine(socket, { type: 'profile_update_failed', error: 'User not found' });
+    return;
+  }
+
+  const newUsername = (msg.username !== undefined ? String(msg.username) : user.username).trim();
+  const displayName = (msg.displayName !== undefined ? String(msg.displayName) : (user.display_name || '')).trim().slice(0, 80);
+  const bio = (msg.bio !== undefined ? String(msg.bio) : (user.bio || '')).trim().slice(0, 200);
+  const email = (msg.email !== undefined ? String(msg.email) : (user.email || '')).trim().slice(0, 120);
+  const currentPin = msg.currentPin !== undefined && msg.currentPin !== null ? String(msg.currentPin).trim() : '';
+  const newPin = msg.newPin !== undefined && msg.newPin !== null ? String(msg.newPin).trim() : '';
+
+  if (!newUsername || newUsername.length > 50) {
+    sendLine(socket, { type: 'profile_update_failed', error: 'Username must be between 1 and 50 characters.' });
+    return;
+  }
+
+  const conflict = getUserByUsername(newUsername);
+  if (conflict && conflict.id !== user.id) {
+    sendLine(socket, { type: 'profile_update_failed', error: `Username "${newUsername}" is already taken.` });
+    return;
+  }
+
+  let updatedPinHash = user.pin_hash;
+  if (newPin) {
+    if (newPin.length < 4 || newPin.length > 8) {
+      sendLine(socket, { type: 'profile_update_failed', error: 'New Security PIN must be 4-8 characters.' });
+      return;
+    }
+    if (user.pin_hash && !verifyPin(currentPin, user.pin_hash)) {
+      sendLine(socket, { type: 'profile_update_failed', error: 'Current Security PIN is incorrect.' });
+      return;
+    }
+    updatedPinHash = hashPin(newPin);
+  }
+
+  db.prepare(`
+    UPDATE users
+    SET username = ?, display_name = ?, bio = ?, email = ?, pin_hash = ?
+    WHERE id = ?
+  `).run(newUsername, displayName, bio, email, updatedPinHash, user.id);
+
+  session.username = newUsername;
+  const updatedUserObj = {
+    id: user.id,
+    username: newUsername,
+    displayName,
+    bio,
+    email,
+    hasPin: Boolean(updatedPinHash),
+    isOnline: true
+  };
+
+  sendLine(socket, {
+    type: 'profile_updated',
+    user: updatedUserObj
+  });
+
+  broadcast({
+    type: 'user_updated',
+    user: {
+      id: user.id,
+      username: newUsername,
+      displayName,
+      bio,
+      email,
+      isOnline: true
+    }
+  });
 }
 
 function handleFetchNotifications(session) {

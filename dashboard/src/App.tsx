@@ -7,6 +7,8 @@ import { TopNav } from './components/TopNav';
 import { FillableMessageCard } from './components/FillableMessageCard';
 import { FillableMessageBuilder } from './components/FillableMessageBuilder';
 import { DeleteMessageModal } from './components/DeleteMessageModal';
+import { ProfileModal } from './components/ProfileModal';
+import { playMessageNotificationSound } from './utils/notificationSound';
 import './App.css';
 
 function App() {
@@ -42,10 +44,29 @@ function App() {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const touchTimerRef = useRef<any>(null);
 
-  // Image & Document Attachment State
-  const [pendingAttachment, setPendingAttachment] = useState<MessageAttachment | null>(null);
+  // Image & Document Attachment State (supports multiple files)
+  const [pendingAttachments, setPendingAttachments] = useState<MessageAttachment[]>([]);
   const [lightboxImage, setLightboxImage] = useState<MessageAttachment | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Theme (Light/Dark), Notification Sound, & Profile Modal State
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => (localStorage.getItem('chat_theme') === 'light' ? 'light' : 'dark'));
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => localStorage.getItem('chat_sound') !== 'false');
+  const soundEnabledRef = useRef<boolean>(soundEnabled);
+  soundEnabledRef.current = soundEnabled;
+
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileSuccess, setProfileSuccess] = useState<string | null>(null);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('chat_theme', theme);
+  }, [theme]);
+
+  useEffect(() => {
+    localStorage.setItem('chat_sound', String(soundEnabled));
+  }, [soundEnabled]);
 
   // ==========================================
   // Real-Time Stale-Closure Prevention Refs
@@ -156,10 +177,44 @@ function App() {
         if (message.user) {
           setUsers(prev => {
             const newMap = new Map(prev);
-            newMap.set(message.user.id, message.user);
+            const existing = newMap.get(message.user.id);
+            newMap.set(message.user.id, { ...existing, ...message.user });
             return newMap;
           });
           setSuggestions(prev => prev.map(s => s.id === message.user.id ? { ...s, isOnline: message.user.isOnline } : s));
+        }
+        break;
+
+      case 'profile_updated':
+        if (message.user) {
+          setCurrentUser(message.user);
+          currentUserRef.current = message.user;
+          setUsername(message.user.username);
+          localStorage.setItem('chat_username', message.user.username);
+          setProfileError(null);
+          setProfileSuccess('Profile updated successfully!');
+          setUsers(prev => {
+            const newMap = new Map(prev);
+            newMap.set(message.user.id, message.user);
+            return newMap;
+          });
+        }
+        break;
+
+      case 'profile_update_failed':
+        setProfileSuccess(null);
+        setProfileError(message.error || 'Failed to update profile.');
+        break;
+
+      case 'user_updated':
+        if (message.user) {
+          setUsers(prev => {
+            const newMap = new Map(prev);
+            const existing = newMap.get(message.user.id);
+            newMap.set(message.user.id, { ...existing, ...message.user });
+            return newMap;
+          });
+          setSuggestions(prev => prev.map(s => s.id === message.user.id ? { ...s, username: message.user.username } : s));
         }
         break;
 
@@ -452,6 +507,10 @@ function App() {
 
   const handleIncomingMessage = (msg: Message) => {
     const curActive = activeConversationRef.current;
+    const senderId = msg.fromUserId || msg.senderId;
+    if (senderId && senderId !== currentUserRef.current?.id && soundEnabledRef.current) {
+      playMessageNotificationSound();
+    }
 
     setMessages(prev => {
       const newMap = new Map(prev);
@@ -481,9 +540,13 @@ function App() {
       return prev.map(conv => {
         if (conv.id === msg.conversationId) {
           const isCurrentActive = curActive === conv.id;
+          const msgAtts = msg.attachments && msg.attachments.length > 0 ? msg.attachments : (msg.attachment ? [msg.attachment] : []);
+          const attPreview = msgAtts.length > 1
+            ? `📎 ${msgAtts.length} attachments`
+            : (msgAtts.length === 1 ? (msgAtts[0].category === 'image' ? `🖼️ ${msgAtts[0].fileName}` : `📄 ${msgAtts[0].fileName}`) : 'New message');
           const previewText = msg.kind === 'collaborative_fillin'
             ? '📋 Live Fill-in Message'
-            : (msg.text || msg.content || (msg.attachment ? (msg.attachment.category === 'image' ? `🖼️ ${msg.attachment.fileName}` : `📄 ${msg.attachment.fileName}`) : 'New message'));
+            : (msg.text || msg.content || attPreview);
 
           return {
             ...conv,
@@ -591,57 +654,76 @@ function App() {
     return '📄';
   };
 
-  const attachFile = (file: File) => {
+  const attachFiles = (files: FileList | File[]) => {
+    const fileArray = Array.from(files);
+    if (fileArray.length === 0) return;
+
     const maxBytes = 5 * 1024 * 1024;
-    if (file.size > maxBytes) {
-      alert('File is too large. Maximum supported size is 5 MB.');
+    const remainingSlots = 5 - pendingAttachments.length;
+    if (remainingSlots <= 0) {
+      alert('You can attach up to 5 files per message.');
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
-      if (!dataUrl) return;
-      const mimeType = file.type || 'application/octet-stream';
-      setPendingAttachment({
-        fileName: file.name || 'attachment',
-        mimeType,
-        fileSize: file.size,
-        category: mimeType.startsWith('image/') ? 'image' : 'document',
-        dataUrl
-      });
-    };
-    reader.readAsDataURL(file);
+
+    const toProcess = fileArray.slice(0, remainingSlots);
+    if (fileArray.length > remainingSlots) {
+      alert(`Only the first ${remainingSlots} file(s) were added (max 5 files per message).`);
+    }
+
+    toProcess.forEach((file) => {
+      if (file.size > maxBytes) {
+        alert(`"${file.name}" is too large. Maximum size per file is 5 MB.`);
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+        if (!dataUrl) return;
+        const mimeType = file.type || 'application/octet-stream';
+        const item: MessageAttachment = {
+          fileName: file.name || 'attachment',
+          mimeType,
+          fileSize: file.size,
+          category: mimeType.startsWith('image/') ? 'image' : 'document',
+          dataUrl
+        };
+        setPendingAttachments(prev => (prev.length < 5 ? [...prev, item] : prev));
+      };
+      reader.readAsDataURL(file);
+    });
   };
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) attachFile(file);
+    if (e.target.files && e.target.files.length > 0) {
+      attachFiles(e.target.files);
+    }
     e.target.value = '';
   };
 
   const handleComposerPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
     const items = e.clipboardData?.items;
     if (!items) return;
+    const pastedFiles: File[] = [];
     for (let i = 0; i < items.length; i++) {
       if (items[i].kind === 'file') {
         const file = items[i].getAsFile();
-        if (file) {
-          e.preventDefault();
-          attachFile(file);
-          return;
-        }
+        if (file) pastedFiles.push(file);
       }
+    }
+    if (pastedFiles.length > 0) {
+      e.preventDefault();
+      attachFiles(pastedFiles);
     }
   };
 
   const handleSendMessage = () => {
     const activeId = activeConversationRef.current;
-    if ((!messageInput.trim() && !pendingAttachment) || !activeId) return;
+    if ((!messageInput.trim() && pendingAttachments.length === 0) || !activeId) return;
     wsService.send({
       type: 'message',
       conversationId: activeId,
       text: messageInput.trim(),
-      ...(pendingAttachment ? { attachment: pendingAttachment } : {})
+      ...(pendingAttachments.length > 0 ? { attachments: pendingAttachments, attachment: pendingAttachments[0] } : {})
     });
 
     if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
@@ -652,7 +734,7 @@ function App() {
     });
 
     setMessageInput('');
-    setPendingAttachment(null);
+    setPendingAttachments([]);
   };
 
   // ==========================================
@@ -865,7 +947,15 @@ function App() {
 
   if (!currentUser) {
     return (
-      <div className="login-container">
+      <div className={`login-container ${theme === 'light' ? 'theme-light' : ''}`} data-theme={theme}>
+        <button
+          type="button"
+          className="login-theme-toggle"
+          onClick={() => setTheme(prev => prev === 'dark' ? 'light' : 'dark')}
+          title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+        >
+          {theme === 'dark' ? '☀️ Light' : '🌙 Dark'}
+        </button>
         <div className="login-glow-orb orb-1"></div>
         <div className="login-glow-orb orb-2"></div>
         <div className="login-box">
@@ -990,7 +1080,7 @@ function App() {
   }
 
   return (
-    <div className="app">
+    <div className={`app ${theme === 'light' ? 'theme-light' : ''}`} data-theme={theme}>
       <TopNav
         currentUser={currentUser}
         isConnected={isConnected}
@@ -999,6 +1089,15 @@ function App() {
         isRightPanelOpen={isRightPanelOpen}
         onToggleRightPanel={handleToggleActivity}
         unreadNotificationsCount={notifications.filter(n => !n.isRead).length}
+        theme={theme}
+        onToggleTheme={() => setTheme(prev => prev === 'dark' ? 'light' : 'dark')}
+        soundEnabled={soundEnabled}
+        onToggleSound={() => setSoundEnabled(prev => !prev)}
+        onOpenProfile={() => {
+          setProfileError(null);
+          setProfileSuccess(null);
+          setIsProfileOpen(true);
+        }}
         onLogoClick={() => {
           handleSelectConversation('public_general');
           setIsMobileConversationListOpen(true);
@@ -1223,57 +1322,73 @@ function App() {
                               <span className="deleted-message-text">🚫 This message was deleted</span>
                             ) : (
                               <>
-                                {msg.attachment && msg.attachment.category === 'image' && (
-                                  <div className="message-attachment-image-wrap">
-                                    <img
-                                      src={msg.attachment.dataUrl}
-                                      alt={msg.attachment.fileName}
-                                      className="message-image-preview"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setLightboxImage(msg.attachment!);
-                                      }}
-                                      title="Click to view full image"
-                                    />
-                                    <div className="image-caption-bar">
-                                      <span className="att-file-name" title={msg.attachment.fileName}>
-                                        {msg.attachment.fileName}
-                                      </span>
-                                      <a
-                                        href={msg.attachment.dataUrl}
-                                        download={msg.attachment.fileName}
-                                        className="att-download-link"
-                                        onClick={(e) => e.stopPropagation()}
-                                        title="Download image"
-                                      >
-                                        ⬇
-                                      </a>
+                                {(() => {
+                                  const msgAtts = msg.attachments && msg.attachments.length > 0
+                                    ? msg.attachments
+                                    : (msg.attachment ? [msg.attachment] : []);
+                                  if (msgAtts.length === 0) return null;
+                                  const imageAtts = msgAtts.filter(a => a.category === 'image');
+                                  const docAtts = msgAtts.filter(a => a.category === 'document');
+                                  return (
+                                    <div className="message-attachments-group">
+                                      {imageAtts.length > 0 && (
+                                        <div className={`message-images-grid ${imageAtts.length > 1 ? 'multi' : ''}`}>
+                                          {imageAtts.map((att, idx) => (
+                                            <div key={`${att.fileName}_${idx}`} className="message-attachment-image-wrap">
+                                              <img
+                                                src={att.dataUrl}
+                                                alt={att.fileName}
+                                                className="message-image-preview"
+                                                onClick={(e) => {
+                                                  e.stopPropagation();
+                                                  setLightboxImage(att);
+                                                }}
+                                                title="Click to view full image"
+                                              />
+                                              <div className="image-caption-bar">
+                                                <span className="att-file-name" title={att.fileName}>
+                                                  {att.fileName}
+                                                </span>
+                                                <a
+                                                  href={att.dataUrl}
+                                                  download={att.fileName}
+                                                  className="att-download-link"
+                                                  onClick={(e) => e.stopPropagation()}
+                                                  title="Download image"
+                                                >
+                                                  ⬇
+                                                </a>
+                                              </div>
+                                            </div>
+                                          ))}
+                                        </div>
+                                      )}
+                                      {docAtts.map((att, idx) => (
+                                        <div key={`${att.fileName}_${idx}`} className="message-document-card" onClick={(e) => e.stopPropagation()}>
+                                          <div className="doc-card-icon">
+                                            {getDocIcon(att.fileName, att.mimeType)}
+                                          </div>
+                                          <div className="doc-card-meta">
+                                            <span className="doc-card-name" title={att.fileName}>
+                                              {att.fileName}
+                                            </span>
+                                            <span className="doc-card-size">
+                                              {formatFileSize(att.fileSize)}
+                                            </span>
+                                          </div>
+                                          <a
+                                            href={att.dataUrl}
+                                            download={att.fileName}
+                                            className="doc-download-btn"
+                                            title="Download document"
+                                          >
+                                            ⬇
+                                          </a>
+                                        </div>
+                                      ))}
                                     </div>
-                                  </div>
-                                )}
-                                {msg.attachment && msg.attachment.category === 'document' && (
-                                  <div className="message-document-card" onClick={(e) => e.stopPropagation()}>
-                                    <div className="doc-card-icon">
-                                      {getDocIcon(msg.attachment.fileName, msg.attachment.mimeType)}
-                                    </div>
-                                    <div className="doc-card-meta">
-                                      <span className="doc-card-name" title={msg.attachment.fileName}>
-                                        {msg.attachment.fileName}
-                                      </span>
-                                      <span className="doc-card-size">
-                                        {formatFileSize(msg.attachment.fileSize)}
-                                      </span>
-                                    </div>
-                                    <a
-                                      href={msg.attachment.dataUrl}
-                                      download={msg.attachment.fileName}
-                                      className="doc-download-btn"
-                                      title="Download document"
-                                    >
-                                      ⬇
-                                    </a>
-                                  </div>
-                                )}
+                                  );
+                                })()}
                                 {(msg.text || msg.content) && (
                                   <span className="bubble-text">{msg.text || msg.content}</span>
                                 )}
@@ -1314,29 +1429,43 @@ function App() {
                 </div>
               )}
 
-              {pendingAttachment && (
+              {pendingAttachments.length > 0 && (
                 <div className="pending-attachment-bar">
-                  <div className="pending-att-preview">
-                    {pendingAttachment.category === 'image' ? (
-                      <img src={pendingAttachment.dataUrl} alt={pendingAttachment.fileName} className="pending-att-thumb" />
-                    ) : (
-                      <span className="pending-att-doc-icon">
-                        {getDocIcon(pendingAttachment.fileName, pendingAttachment.mimeType)}
-                      </span>
-                    )}
-                    <div className="pending-att-info">
-                      <span className="pending-att-name">{pendingAttachment.fileName}</span>
-                      <span className="pending-att-size">{formatFileSize(pendingAttachment.fileSize)}</span>
-                    </div>
+                  <div className="pending-att-list">
+                    {pendingAttachments.map((att, idx) => (
+                      <div key={`${att.fileName}_${idx}`} className="pending-att-chip">
+                        {att.category === 'image' ? (
+                          <img src={att.dataUrl} alt={att.fileName} className="pending-att-thumb" />
+                        ) : (
+                          <span className="pending-att-doc-icon">
+                            {getDocIcon(att.fileName, att.mimeType)}
+                          </span>
+                        )}
+                        <div className="pending-att-info">
+                          <span className="pending-att-name" title={att.fileName}>{att.fileName}</span>
+                          <span className="pending-att-size">{formatFileSize(att.fileSize)}</span>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn-remove-pending-att"
+                          onClick={() => setPendingAttachments(prev => prev.filter((_, i) => i !== idx))}
+                          title="Remove attachment"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ))}
                   </div>
-                  <button
-                    type="button"
-                    className="btn-remove-pending-att"
-                    onClick={() => setPendingAttachment(null)}
-                    title="Remove attachment"
-                  >
-                    ✕
-                  </button>
+                  {pendingAttachments.length > 1 && (
+                    <button
+                      type="button"
+                      className="btn-clear-all-att"
+                      onClick={() => setPendingAttachments([])}
+                      title="Remove all attachments"
+                    >
+                      Clear All ({pendingAttachments.length})
+                    </button>
+                  )}
                 </div>
               )}
 
@@ -1344,6 +1473,7 @@ function App() {
                 <input
                   ref={fileInputRef}
                   type="file"
+                  multiple
                   hidden
                   accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.json,.md"
                   onChange={handleFileSelect}
@@ -1352,8 +1482,8 @@ function App() {
                   type="button"
                   className="btn-attach-file"
                   onClick={() => fileInputRef.current?.click()}
-                  title="Share Image or Document (Max 5 MB)"
-                  aria-label="Attach image or document"
+                  title="Share Multiple Images or Documents (up to 5 files, max 5 MB each)"
+                  aria-label="Attach images or documents"
                 >
                   📎
                 </button>
@@ -1367,7 +1497,7 @@ function App() {
                 </button>
                 <input
                   type="text"
-                  placeholder={pendingAttachment ? 'Add a caption (optional)...' : 'Type a message...'}
+                  placeholder={pendingAttachments.length > 0 ? 'Add a caption (optional)...' : 'Type a message...'}
                   value={messageInput}
                   onChange={handleInputChange}
                   onPaste={handleComposerPaste}
@@ -1524,6 +1654,26 @@ function App() {
         }}
         onDeleteForMe={handleDeleteForMe}
         onDeleteForEveryone={handleDeleteForEveryone}
+      />
+
+      {/* Profile & Settings Modal */}
+      <ProfileModal
+        isOpen={isProfileOpen}
+        onClose={() => setIsProfileOpen(false)}
+        currentUser={currentUser}
+        errorMsg={profileError}
+        successMsg={profileSuccess}
+        onSaveProfile={(payload) => {
+          setProfileError(null);
+          setProfileSuccess(null);
+          if (payload.newPin) {
+            localStorage.setItem('chat_pin', payload.newPin);
+          }
+          wsService.send({
+            type: 'update_profile',
+            ...payload
+          });
+        }}
       />
 
       {/* Image Lightbox Modal */}

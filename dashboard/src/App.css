@@ -4172,3 +4172,472 @@
     padding: 9px 10px;
   }
 }
+
+
+/* ==========================================
+   Theme Toggle, Sound Toggle & Profile Trigger
+   ========================================== */
+.icon-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  background: #21262d;
+  border: 1px solid #30363d;
+  border-radius: 8px;
+  color: #c9d1d9;
+  font-size: 15px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  flex-shrink: 0;
+}
+
+.icon-toggle-btn:hover {
+  background: #2c333e;
+  border-color: #58a6ff;
+  transform: translateY(-1px);
+}
+
+.icon-toggle-btn.active {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+.user-profile-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 3px 8px 3px 4px;
+  cursor: pointer;
+  color: inherit;
+  text-align: left;
+  transition: all 0.18s ease;
+}
+
+.user-profile-trigger:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(88, 166, 255, 0.35);
+}
+
+.login-theme-toggle {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 30;
+  padding: 8px 14px;
+  border-radius: 20px;
+  background: rgba(33, 38, 45, 0.85);
+  border: 1px solid #30363d;
+  color: #f0f6fc;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  transition: all 0.2s ease;
+}
+
+.login-theme-toggle:hover {
+  border-color: #58a6ff;
+  transform: translateY(-1px);
+}
+
+/* ==========================================
+   Multiple Attachments Layout
+   ========================================== */
+.pending-att-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.pending-att-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #21262d;
+  border: 1px solid #30363d;
+  border-radius: 8px;
+  padding: 5px 8px;
+  max-width: 230px;
+}
+
+.btn-clear-all-att {
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #fca5a5;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.btn-clear-all-att:hover {
+  background: rgba(239, 68, 68, 0.28);
+}
+
+.message-attachments-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.message-images-grid.multi {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+}
+
+.message-images-grid.multi .message-image-preview {
+  width: 100%;
+  max-width: 100%;
+  height: 140px;
+}
+
+/* ==========================================
+   Profile & Settings Modal
+   ========================================== */
+.profile-modal-content {
+  max-width: 480px;
+}
+
+.profile-hero-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  background: rgba(88, 166, 255, 0.08);
+  border: 1px solid rgba(88, 166, 255, 0.22);
+  border-radius: 12px;
+  margin-bottom: 16px;
+}
+
+.profile-hero-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  font-weight: 700;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.profile-hero-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.profile-hero-name {
+  font-size: 16px;
+  font-weight: 700;
+  color: #f0f6fc;
+}
+
+.profile-hero-handle {
+  font-size: 12px;
+  color: #58a6ff;
+}
+
+.profile-hero-status {
+  font-size: 11.5px;
+  color: #8b949e;
+  margin-top: 2px;
+}
+
+.profile-success-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  color: #6ee7b7;
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+
+.profile-form .form-group {
+  margin-bottom: 12px;
+}
+
+.profile-pin-section {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid #30363d;
+  border-radius: 10px;
+  padding: 12px;
+  margin: 14px 0;
+}
+
+.profile-pin-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #c9d1d9;
+  margin-bottom: 10px;
+}
+
+.btn-toggle-pin-inline {
+  background: transparent;
+  border: 1px solid #30363d;
+  color: #58a6ff;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.required-star {
+  color: #ef4444;
+}
+
+/* ==========================================
+   Light Mode Theme (.theme-light)
+   ========================================== */
+.login-container.theme-light {
+  background: linear-gradient(135deg, #eef2ff 0%, #f8fafc 50%, #e0f2fe 100%);
+}
+
+.login-container.theme-light .login-box {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: #cbd5e1;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.1);
+}
+
+.login-container.theme-light .login-box h1,
+.login-container.theme-light .login-field-label {
+  color: #0f172a;
+}
+
+.login-container.theme-light .login-subtitle,
+.login-container.theme-light .login-field-sub,
+.login-container.theme-light .quick-login-title {
+  color: #475569;
+}
+
+.login-container.theme-light .quick-user-chip,
+.login-container.theme-light .login-input-group input {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.login-container.theme-light .login-theme-toggle {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.app.theme-light {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.app.theme-light .top-nav {
+  background: #ffffff;
+  border-bottom-color: #e2e8f0;
+}
+
+.app.theme-light .brand-title {
+  background: linear-gradient(135deg, #1e293b 0%, #2563eb 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.app.theme-light .connection-badge,
+.app.theme-light .icon-toggle-btn,
+.app.theme-light .panel-toggle-btn,
+.app.theme-light .logout-btn {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+
+.app.theme-light .status-label,
+.app.theme-light .user-name {
+  color: #0f172a;
+}
+
+.app.theme-light .user-sub {
+  color: #475569;
+}
+
+.app.theme-light .global-search {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.app.theme-light .left-panel,
+.app.theme-light .right-panel {
+  background: #ffffff;
+  border-color: #e2e8f0;
+}
+
+.app.theme-light .chat-tabs {
+  border-bottom-color: #e2e8f0;
+}
+
+.app.theme-light .chat-tabs button {
+  color: #475569;
+}
+
+.app.theme-light .chat-tabs button.active {
+  background: #eff6ff;
+  color: #2563eb;
+  border-color: #bfdbfe;
+}
+
+.app.theme-light .conversation-item {
+  border-bottom-color: #f1f5f9;
+}
+
+.app.theme-light .conversation-item:hover {
+  background: #f8fafc;
+}
+
+.app.theme-light .conversation-item.active {
+  background: #eff6ff;
+  border-left-color: #2563eb;
+}
+
+.app.theme-light .conv-name,
+.app.theme-light .header-info h2,
+.app.theme-light .panel-section-header h3,
+.app.theme-light .sug-name {
+  color: #0f172a;
+}
+
+.app.theme-light .conv-preview,
+.app.theme-light .conv-time,
+.app.theme-light .status,
+.app.theme-light .empty-state,
+.app.theme-light .sug-status,
+.app.theme-light .notif-time {
+  color: #64748b;
+}
+
+.app.theme-light .center-panel {
+  background: #f8fafc;
+}
+
+.app.theme-light .chat-header,
+.app.theme-light .message-composer,
+.app.theme-light .pending-attachment-bar {
+  background: #ffffff;
+  border-color: #e2e8f0;
+}
+
+.app.theme-light .mobile-back-btn {
+  color: #0f172a;
+}
+
+.app.theme-light .message-thread {
+  background: #f1f5f9;
+}
+
+.app.theme-light .message.other .message-bubble {
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #e2e8f0;
+}
+
+.app.theme-light .message.own .message-bubble {
+  background: linear-gradient(135deg, #2563eb, #4f46e5);
+  color: #ffffff;
+}
+
+.app.theme-light .message.other .doc-card-name {
+  color: #0f172a;
+}
+
+.app.theme-light .message.other .message-document-card {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.app.theme-light .message.other .doc-download-btn {
+  color: #1e293b;
+}
+
+.app.theme-light .message-composer input {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.app.theme-light .btn-attach-file,
+.app.theme-light .btn-create-fillable,
+.app.theme-light .pending-att-chip {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.app.theme-light .pending-att-name {
+  color: #0f172a;
+}
+
+.app.theme-light .notification-item,
+.app.theme-light .suggestion-item {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  color: #0f172a;
+}
+
+.app.theme-light .modal-content {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.app.theme-light .modal-header {
+  border-bottom-color: #e2e8f0;
+}
+
+.app.theme-light .modal-header h2,
+.app.theme-light .modal-header h3,
+.app.theme-light .profile-hero-name,
+.app.theme-light .profile-pin-section-header {
+  color: #0f172a;
+}
+
+.app.theme-light .form-group input,
+.app.theme-light .form-group textarea,
+.app.theme-light .form-group select {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.app.theme-light .profile-pin-section {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+.app.theme-light .btn-cancel {
+  background: #f1f5f9;
+  color: #334155;
+  border-color: #cbd5e1;
+}
+
+.app.theme-light .no-conversation-card {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  color: #0f172a;
+}

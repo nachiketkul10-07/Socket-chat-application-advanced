@@ -1,6 +1,10 @@
 export interface User {
   id: string;
   username: string;
+  displayName?: string;
+  bio?: string;
+  email?: string;
+  hasPin?: boolean;
   isOnline: boolean;
   lastSeenAt?: number;
   avatar?: string;
@@ -44,6 +48,7 @@ export interface Message {
   createdAt?: number;
   kind?: string;
   attachment?: MessageAttachment;
+  attachments?: MessageAttachment[];
   fillable?: FillableMessagePayload;
   isDeleted?: boolean;
   deletedForEveryone?: boolean;
