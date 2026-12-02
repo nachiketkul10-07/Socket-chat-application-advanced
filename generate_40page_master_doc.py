@@ -500,7 +500,7 @@ def build_document(diagrams):
     callout(
         "Course & Mentorship",
         "Subject: Object Oriented Programming in C++ (Units 1 to 6)\n"
-        "Faculty Guide: Prof. Suvarna Patil\n"
+        "Faculty Guide: Prof. Vidya Gaikwad\n"
         "Live Deployment: https://socket-chat-application-advanced.onrender.com\n"
         "GitHub Repository: https://github.com/nachiketkul10-07/Socket-chat-application-advanced",
         bg="EFF6FF", border="1A365D"
@@ -550,7 +550,7 @@ def build_document(diagrams):
             ["Chapter 5", "File-by-File Code & Function Guide (Bridge & Frontend UI)", "Anyone explaining React, UI, Cursor, or Themes"],
             ["Chapter 6", "File-by-File Guide (Automated Tests & Deployment)", "Anyone showing tests, GitHub, or Render"],
             ["Chapter 7", "Special Innovations: LCFM, Recovery, PIN Lock & Files", "Patent / Viva / Innovation Showcase (Diagrams 5 & 6)"],
-            ["Chapter 8", "Complete Step-by-Step Live Demonstration Guide", "Whole Team before presenting to Prof. Suvarna Patil"],
+            ["Chapter 8", "Complete Step-by-Step Live Demonstration Guide", "Whole Team before presenting to Prof. Vidya Gaikwad"],
         ],
         col_widths=[1.2, 3.2, 2.2]
     )
@@ -823,7 +823,7 @@ def build_document(diagrams):
     # CHAPTER 8: COMPLETE LIVE PROJECT DEMONSTRATION GUIDE
     # =========================================================================
     h1("Chapter 8: Step-by-Step Project Demonstration Guide")
-    p("Use this exact script when presenting SocketChat PRO to Prof. Suvarna Patil, external examiners, or hackathon judges!", size=11)
+    p("Use this exact script when presenting SocketChat PRO to Prof. Vidya Gaikwad, external examiners, or hackathon judges!", size=11)
 
     h2("8.1 60-Second Pre-Demo Checklist")
     bullet("1. Start the App: ", "Run '.\\start.ps1' (or 'node run_all.js') in the project folder, OR open the live Render URL in two side-by-side browsers (e.g., Chrome on left, Edge on right).")
