@@ -166,7 +166,7 @@ Implemented in `class AuditFileStore`:
 ### 3.1 Part A: Membership-Bound Adaptive Message Recovery System
 * **Patent Proposal Ref:** `VIT/COMP/PAT/2026-27/01` ([`patent/vit_patent_proposal_recovery.md`](file:///c:/Users/Lenovo/OneDrive/Desktop/socket-chat-application/patent/vit_patent_proposal_recovery.md))
 * **Applicant:** Vishwakarma Institute of Technology, Pune
-* **Lead Inventor:** Prof. Suvarna Patil
+* **Lead Inventor:** Prof. Vidya Gaikwad
 * **Key Mechanism:**
   1. *Continuous Plan Validation:* Before sending each recovery batch and before accepting an acknowledgement receipt, the server validates `membership_version` and `session_generation`.
   2. *Immediate Plan Invalidation:* If the user was removed from the channel or their session expired, the recovery plan is revoked with reason `membership_revoked` or `session_mismatch`, preventing data leaks.

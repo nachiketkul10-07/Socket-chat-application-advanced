@@ -2,7 +2,7 @@
 
 **Title:** A System and Method for Live Collaborative Fill-in Messages with Asymmetric Field-Level Authorization and In-Place Synchronization in Real-Time Messaging Networks  
 **Applicant:** Vishwakarma Institute of Technology, Pune (666, Upper Indiranagar, Bibwewadi, Pune, Maharashtra, India – 411 037)  
-**Lead Inventor / Guide:** Prof. Suvarna Patil (Department of Computer Engineering, Vishwakarma Institute of Technology, Pune)  
+**Lead Inventor / Guide:** Prof. Vidya Gaikwad (Department of Computer Engineering, Vishwakarma Institute of Technology, Pune)  
 **Document Ref:** VIT/COMP/PAT/2026-27/02 — Draft for Institutional Review  
 
 ---
@@ -15,7 +15,7 @@
 * **Registered Address:** 666, Upper Indiranagar, Bibwewadi, Pune, Maharashtra, India – 411 037
 
 ### 1.2 Inventor Details
-* **Lead Inventor:** Prof. Suvarna Patil
+* **Lead Inventor:** Prof. Vidya Gaikwad
 * **Nationality:** Indian
 * **Designation / Department:** Department of Computer Engineering, Vishwakarma Institute of Technology, Pune
 * **Email ID:** Suvarna.mane@vit.edu

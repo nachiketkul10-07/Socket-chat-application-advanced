@@ -3,7 +3,7 @@
  * VISHWAKARMA INSTITUTE OF TECHNOLOGY, PUNE
  * Department of Computer Engineering - Academic Year 2026-27
  * Course Project: Real-Time Collaborative & Adaptive Message Recovery Chat System
- * Faculty Guide: Prof. Suvarna Patil
+ * Faculty Guide: Prof. Vidya Gaikwad
  *
  * File: oop_concepts.cpp
  * Description: Implementation and Comprehensive Test Harness for all 6 Syllabus Units.

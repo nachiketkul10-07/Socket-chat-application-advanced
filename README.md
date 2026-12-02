@@ -2,7 +2,7 @@
 
 **Vishwakarma Institute of Technology (VIT Pune)**  
 **Course Project: Object Oriented Programming in C++ (AY 2026-27)**  
-**Faculty Guide:** Prof. Suvarna Patil  
+**Faculty Guide:** Prof. Vidya Gaikwad  
 **Team Members:** Amey Kulkarni, Aryan Kulkarni, Nachiket Kulkarni, Prathamesh
 
 ---
