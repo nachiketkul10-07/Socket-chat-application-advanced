@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Paperclip, ClipboardList, Send, X, Mic, Trash2 } from 'lucide-react';
+import { Paperclip, ClipboardList, Send, X, Mic, Trash2, MapPin } from 'lucide-react';
 import { wsService } from './websocket';
 import { User, Conversation, Message, MessageAttachment, Notification, Suggestion, ServerMessage, GroupMember, TypingIndicator, getAvatarGradient } from './types';
 import { CreateGroupModal } from './components/CreateGroupModal';
@@ -60,6 +60,21 @@ function App() {
   const recordingTimerRef = useRef<any>(null);
   const recordingStartRef = useRef<number>(0);
   const shouldSendVoiceRef = useRef<boolean>(false);
+  const [recordingMap, setRecordingMap] = useState<Map<string, string[]>>(new Map());
+  const recordingTimersRef = useRef<Map<string, any>>(new Map());
+
+  // Location & Live Location Sharing State
+  const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
+  const [isLocating, setIsLocating] = useState(false);
+  const [liveShareSession, setLiveShareSession] = useState<{
+    messageId: string;
+    conversationId: string;
+    expiresAt: number;
+  } | null>(null);
+  const liveShareSessionRef = useRef<{ messageId: string; conversationId: string; expiresAt: number } | null>(null);
+  liveShareSessionRef.current = liveShareSession;
+  const locationWatchIdRef = useRef<number | null>(null);
+  const liveLocTempIdRef = useRef<string | null>(null);
 
   // Theme (Light/Dark), Notification Sound, & Profile Modal State
   const [theme, setTheme] = useState<'dark' | 'light'>(() => (localStorage.getItem('chat_theme') === 'light' ? 'light' : 'dark'));
@@ -229,6 +244,56 @@ function App() {
           setSuggestions(prev => prev.map(s => s.id === message.user.id ? { ...s, username: message.user.username } : s));
         }
         break;
+
+      case 'recording': {
+        const convId = message.conversationId;
+        const uname = message.username;
+        const isRec = Boolean(message.isRecording);
+        if (!convId || !uname || message.userId === currentUserRef.current?.id) break;
+
+        setRecordingMap(prev => {
+          const next = new Map(prev);
+          const list = next.get(convId) || [];
+          if (isRec) {
+            if (!list.includes(uname)) next.set(convId, [...list, uname]);
+          } else {
+            next.set(convId, list.filter(u => u !== uname));
+          }
+          return next;
+        });
+
+        const key = `${convId}_${uname}`;
+        if (recordingTimersRef.current.has(key)) {
+          clearTimeout(recordingTimersRef.current.get(key));
+        }
+        if (isRec) {
+          const timer = setTimeout(() => {
+            setRecordingMap(prev => {
+              const next = new Map(prev);
+              const list = next.get(convId) || [];
+              next.set(convId, list.filter(u => u !== uname));
+              return next;
+            });
+          }, 120000);
+          recordingTimersRef.current.set(key, timer);
+        }
+        break;
+      }
+
+      case 'live_location_updated': {
+        const { messageId, conversationId, location } = message;
+        if (!messageId || !conversationId || !location) break;
+        setMessages(prev => {
+          const next = new Map(prev);
+          const list = next.get(conversationId) || [];
+          next.set(
+            conversationId,
+            list.map(m => (m.id === messageId ? { ...m, location } : m))
+          );
+          return next;
+        });
+        break;
+      }
 
       case 'typing': {
         const typingEvt = message as unknown as TypingIndicator;
@@ -524,6 +589,12 @@ function App() {
       playMessageNotificationSound();
     }
 
+    // Bind real server messageId to active live location session
+    if (msg.clientTempId && liveLocTempIdRef.current === msg.clientTempId) {
+      liveLocTempIdRef.current = null;
+      setLiveShareSession(prev => (prev ? { ...prev, messageId: msg.id } : prev));
+    }
+
     setMessages(prev => {
       const newMap = new Map(prev);
       const convMessages = newMap.get(msg.conversationId) || [];
@@ -565,7 +636,7 @@ function App() {
                 : 'New message');
           const previewText = msg.kind === 'collaborative_fillin'
             ? '📋 Live Fill-in Message'
-            : (msg.text || msg.content || attPreview);
+            : (msg.text || msg.content || (msg.location ? (msg.location.isLive && !msg.location.isStopped ? '📍 Live Location' : '📍 Shared Location') : attPreview));
 
           return {
             ...conv,
@@ -798,6 +869,10 @@ function App() {
       recordingStartRef.current = Date.now();
       setRecordingSeconds(0);
       setIsRecordingVoice(true);
+      const recConvId = activeConversationRef.current;
+      if (recConvId) {
+        wsService.send({ type: 'recording', conversationId: recConvId, isRecording: true });
+      }
 
       recorder.ondataavailable = (e) => {
         if (e.data && e.data.size > 0) {
@@ -812,6 +887,9 @@ function App() {
           recordingTimerRef.current = null;
         }
         setIsRecordingVoice(false);
+        if (recConvId) {
+          wsService.send({ type: 'recording', conversationId: recConvId, isRecording: false });
+        }
 
         if (!shouldSendVoiceRef.current || audioChunksRef.current.length === 0) return;
 
@@ -863,7 +941,126 @@ function App() {
       mediaRecorderRef.current.stop();
     } else {
       setIsRecordingVoice(false);
+      if (activeConversationRef.current) {
+        wsService.send({ type: 'recording', conversationId: activeConversationRef.current, isRecording: false });
+      }
     }
+  };
+
+  // ==========================================
+  // Location & Live Location Sharing Handlers
+  // ==========================================
+  const handleStopLiveLocation = (targetMsgId?: string, targetConvId?: string) => {
+    if (locationWatchIdRef.current !== null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(locationWatchIdRef.current);
+      locationWatchIdRef.current = null;
+    }
+    const sess = liveShareSessionRef.current;
+    const msgId = targetMsgId || sess?.messageId;
+    const convId = targetConvId || sess?.conversationId;
+    if (msgId && convId && !msgId.startsWith('temp_')) {
+      wsService.send({
+        type: 'update_live_location',
+        messageId: msgId,
+        conversationId: convId,
+        isStopped: true
+      });
+    }
+    setLiveShareSession(null);
+  };
+
+  const handleShareLocation = (isLive: boolean, durationMinutes = 15) => {
+    const activeId = activeConversationRef.current;
+    if (!activeId) return;
+    if (!navigator.geolocation) {
+      alert('Geolocation is not supported by your browser.');
+      return;
+    }
+
+    setIsLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setIsLocating(false);
+        setIsLocationModalOpen(false);
+        const nowSec = Math.floor(Date.now() / 1000);
+        const expiresAt = isLive ? nowSec + durationMinutes * 60 : undefined;
+        const locPayload = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracy: Math.round(pos.coords.accuracy || 0),
+          isLive,
+          liveExpiresAt: expiresAt,
+          isStopped: false,
+          updatedAt: nowSec
+        };
+
+        const clientTempId = `temp_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
+        if (currentUserRef.current) {
+          const optimisticMsg: Message = {
+            id: clientTempId,
+            clientTempId,
+            isSending: true,
+            conversationId: activeId,
+            fromUserId: currentUserRef.current.id,
+            senderId: currentUserRef.current.id,
+            text: '',
+            content: '',
+            timestamp: nowSec,
+            createdAt: nowSec,
+            kind: 'location',
+            location: locPayload
+          };
+          setMessages(prev => {
+            const next = new Map(prev);
+            const list = next.get(activeId) || [];
+            next.set(activeId, [...list, optimisticMsg]);
+            return next;
+          });
+        }
+
+        if (isLive && expiresAt) {
+          handleStopLiveLocation();
+          liveLocTempIdRef.current = clientTempId;
+          setLiveShareSession({ messageId: clientTempId, conversationId: activeId, expiresAt });
+
+          locationWatchIdRef.current = navigator.geolocation.watchPosition(
+            (watchPos) => {
+              const curSess = liveShareSessionRef.current;
+              if (!curSess) return;
+              if (Math.floor(Date.now() / 1000) >= curSess.expiresAt) {
+                handleStopLiveLocation();
+                return;
+              }
+              if (!curSess.messageId.startsWith('temp_')) {
+                wsService.send({
+                  type: 'update_live_location',
+                  messageId: curSess.messageId,
+                  conversationId: curSess.conversationId,
+                  lat: watchPos.coords.latitude,
+                  lng: watchPos.coords.longitude,
+                  accuracy: Math.round(watchPos.coords.accuracy || 0)
+                });
+              }
+            },
+            () => {},
+            { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+          );
+        }
+
+        wsService.send({
+          type: 'message',
+          conversationId: activeId,
+          text: '',
+          clientTempId,
+          location: locPayload
+        });
+      },
+      (err) => {
+        setIsLocating(false);
+        alert(`Could not get your location: ${err.message}`);
+      },
+      { enableHighAccuracy: true, timeout: 12000 }
+    );
   };
 
   const handleSendMessage = () => {
@@ -1125,6 +1322,7 @@ function App() {
   const activeConvMessages = activeConversation ? messages.get(activeConversation) || [] : [];
   const activeConvData = conversations.find(c => c.id === activeConversation);
   const activeTypingList = activeConversation ? typingMap.get(activeConversation) || [] : [];
+  const activeRecordingList = activeConversation ? recordingMap.get(activeConversation) || [] : [];
 
   if (!currentUser) {
     return (
@@ -1602,6 +1800,52 @@ function App() {
                                 {(msg.text || msg.content) && (
                                   <span className="bubble-text">{msg.text || msg.content}</span>
                                 )}
+                                {msg.location && (
+                                  <div className="message-location-card" onClick={(e) => e.stopPropagation()}>
+                                    <div className="location-card-header">
+                                      <span className={`location-badge ${msg.location.isLive && !msg.location.isStopped ? 'live' : ''}`}>
+                                        {msg.location.isLive && !msg.location.isStopped
+                                          ? '🔴 LIVE LOCATION'
+                                          : (msg.location.isLive ? '📍 Live Location Ended' : '📍 Shared Location')}
+                                      </span>
+                                      {msg.location.accuracy !== undefined && (
+                                        <span className="location-acc">±{msg.location.accuracy}m</span>
+                                      )}
+                                    </div>
+                                    <div className="location-map-frame-wrap">
+                                      <iframe
+                                        title={`Map ${msg.id}`}
+                                        className="location-map-iframe"
+                                        src={`https://www.openstreetmap.org/export/embed.html?bbox=${msg.location.lng - 0.004}%2C${msg.location.lat - 0.003}%2C${msg.location.lng + 0.004}%2C${msg.location.lat + 0.003}&layer=mapnik&marker=${msg.location.lat}%2C${msg.location.lng}`}
+                                        loading="lazy"
+                                      />
+                                    </div>
+                                    <div className="location-card-footer">
+                                      <span className="location-coords">
+                                        {msg.location.lat.toFixed(5)}, {msg.location.lng.toFixed(5)}
+                                      </span>
+                                      <div className="location-card-actions">
+                                        <a
+                                          href={`https://www.google.com/maps?q=${msg.location.lat},${msg.location.lng}`}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="btn-open-maps"
+                                        >
+                                          🗺️ Open Maps
+                                        </a>
+                                        {isOwn && msg.location.isLive && !msg.location.isStopped && (
+                                          <button
+                                            type="button"
+                                            className="btn-stop-live-loc"
+                                            onClick={() => handleStopLiveLocation(msg.id, msg.conversationId)}
+                                          >
+                                            ⏹ Stop
+                                          </button>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+                                )}
                               </>
                             )}
                           </div>
@@ -1621,7 +1865,7 @@ function App() {
                   })
                 )}
 
-                {/* Prominent Live Typing Bubble inside Message Thread */}
+                {/* Prominent Live Typing & Recording Bubbles inside Message Thread */}
                 {activeTypingList.length > 0 && (
                   <div className="live-typing-bubble-row">
                     <div className="live-typing-bubble">
@@ -1635,11 +1879,35 @@ function App() {
                     </div>
                   </div>
                 )}
+                {activeRecordingList.length > 0 && (
+                  <div className="live-typing-bubble-row">
+                    <div className="live-recording-bubble">
+                      <span className="voice-rec-dot" />
+                      <span className="recording-bubble-author">{activeRecordingList.join(', ')}</span>
+                      <span className="recording-bubble-label">recording voice message...</span>
+                    </div>
+                  </div>
+                )}
               </div>
 
-              {activeTypingList.length > 0 && (
+              {(activeTypingList.length > 0 || activeRecordingList.length > 0) && (
                 <div className="typing-indicator-bar">
-                  ✍️ {activeTypingList.join(', ')} {activeTypingList.length === 1 ? 'is' : 'are'} typing...
+                  {activeRecordingList.length > 0
+                    ? `🎙️ ${activeRecordingList.join(', ')} ${activeRecordingList.length === 1 ? 'is' : 'are'} recording a voice message...`
+                    : `✍️ ${activeTypingList.join(', ')} ${activeTypingList.length === 1 ? 'is' : 'are'} typing...`}
+                </div>
+              )}
+
+              {liveShareSession && (
+                <div className="live-location-active-banner">
+                  <span>🔴 Sharing your Live Location in real time...</span>
+                  <button
+                    type="button"
+                    className="btn-stop-live-banner"
+                    onClick={() => handleStopLiveLocation()}
+                  >
+                    ⏹ Stop Sharing
+                  </button>
                 </div>
               )}
 
@@ -1743,6 +2011,15 @@ function App() {
                       aria-label="Record voice message"
                     >
                       <Mic size={17} strokeWidth={2.2} />
+                    </MagneticButton>
+                    <MagneticButton
+                      type="button"
+                      className="btn-share-location"
+                      onClick={() => setIsLocationModalOpen(true)}
+                      title="Share Current or Live Location"
+                      aria-label="Share location"
+                    >
+                      <MapPin size={17} strokeWidth={2.2} />
                     </MagneticButton>
                     <MagneticButton
                       type="button"
@@ -1937,6 +2214,77 @@ function App() {
           });
         }}
       />
+
+      {/* Share Location & Live Location Modal */}
+      {isLocationModalOpen && (
+        <div className="modal-overlay" onClick={() => !isLocating && setIsLocationModalOpen(false)}>
+          <div className="modal-content location-modal-content" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2>📍 Share Location</h2>
+              <button
+                type="button"
+                className="btn-close-modal"
+                onClick={() => !isLocating && setIsLocationModalOpen(false)}
+                aria-label="Close"
+              >
+                ✕
+              </button>
+            </div>
+            <p className="location-modal-desc">
+              Send your current GPS snapshot or stream your Live Location in real time.
+            </p>
+            {isLocating ? (
+              <div className="location-loading-box">📡 Acquiring GPS coordinates...</div>
+            ) : (
+              <div className="location-options-list">
+                <button
+                  type="button"
+                  className="location-option-btn"
+                  onClick={() => handleShareLocation(false)}
+                >
+                  <span className="loc-opt-icon">📍</span>
+                  <div className="loc-opt-text">
+                    <strong>Send Current Location</strong>
+                    <span>Shares your exact spot right now</span>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  className="location-option-btn live"
+                  onClick={() => handleShareLocation(true, 15)}
+                >
+                  <span className="loc-opt-icon">🔴</span>
+                  <div className="loc-opt-text">
+                    <strong>Share Live Location (15 mins)</strong>
+                    <span>Updates automatically as you move</span>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  className="location-option-btn live"
+                  onClick={() => handleShareLocation(true, 60)}
+                >
+                  <span className="loc-opt-icon">🛰️</span>
+                  <div className="loc-opt-text">
+                    <strong>Share Live Location (1 hour)</strong>
+                    <span>Continuous real-time GPS tracking</span>
+                  </div>
+                </button>
+              </div>
+            )}
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn-cancel"
+                disabled={isLocating}
+                onClick={() => setIsLocationModalOpen(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Image Lightbox Modal */}
       <AnimatePresence>

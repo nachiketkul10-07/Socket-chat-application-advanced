@@ -28,6 +28,16 @@ export interface Conversation {
   participants?: User[];
 }
 
+export interface LocationPayload {
+  lat: number;
+  lng: number;
+  accuracy?: number;
+  isLive: boolean;
+  liveExpiresAt?: number;
+  isStopped?: boolean;
+  updatedAt?: number;
+}
+
 export interface MessageAttachment {
   fileName: string;
   mimeType: string;
@@ -50,6 +60,7 @@ export interface Message {
   kind?: string;
   attachment?: MessageAttachment;
   attachments?: MessageAttachment[];
+  location?: LocationPayload;
   fillable?: FillableMessagePayload;
   isDeleted?: boolean;
   deletedForEveryone?: boolean;

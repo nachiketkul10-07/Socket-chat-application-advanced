@@ -331,6 +331,9 @@ function initSchema() {
     if (!msgCols.some(c => c.name === 'attachment_json')) {
       db.exec("ALTER TABLE messages ADD COLUMN attachment_json TEXT");
     }
+    if (!msgCols.some(c => c.name === 'location_json')) {
+      db.exec("ALTER TABLE messages ADD COLUMN location_json TEXT");
+    }
     db.exec("CREATE INDEX IF NOT EXISTS idx_messages_conv_seq ON messages (conversation_id, seq)");
   } catch (e) {}
 
@@ -727,6 +730,12 @@ function formatMessageForUser(rawMsg, userId) {
     } catch (e) {}
   }
 
+  if (rawMsg.location_json && rawMsg.kind !== 'deleted') {
+    try {
+      msgObj.location = JSON.parse(rawMsg.location_json);
+    } catch (e) {}
+  }
+
   if (rawMsg.kind === 'collaborative_fillin') {
     msgObj.fillable = getFillablePayload(rawMsg.id, userId);
   }
@@ -833,6 +842,8 @@ function handleMessage(session, msg) {
     case 'remove_member':         return handleRemoveGroupMember(session, msg);
     case 'leave_group':           return handleLeaveGroup(session, msg);
     case 'update_profile':        return handleUpdateProfile(session, msg);
+    case 'recording':             return handleRecording(session, msg);
+    case 'update_live_location':  return handleUpdateLiveLocation(session, msg);
     case 'fetch_group_members':   return handleFetchGroupMembers(session, msg);
     case 'typing':                return handleTyping(session, msg);
     case 'delete_message':        return handleDeleteMessage(session, msg);
@@ -1026,7 +1037,7 @@ function handleDeleteMessage(session, msg) {
     }
 
     const now = ts();
-    db.prepare("UPDATE messages SET text = '🚫 This message was deleted', kind = 'deleted', attachment_json = NULL WHERE id = ?").run(messageId);
+    db.prepare("UPDATE messages SET text = '🚫 This message was deleted', kind = 'deleted', attachment_json = NULL, location_json = NULL WHERE id = ?").run(messageId);
 
     if (rawMsg.kind === 'collaborative_fillin') {
       db.prepare("UPDATE collaborative_messages SET status = 'cancelled', updated_at = ? WHERE message_id = ?").run(now, messageId);
@@ -1093,7 +1104,26 @@ function handleSendMessage(session, msg) {
     });
   }
 
-  if (!conversationId || (!text && cleanAttachments.length === 0) || text.length > 4000) {
+  let cleanLocation = null;
+  if (msg.location && typeof msg.location === 'object') {
+    const lat = Number(msg.location.lat);
+    const lng = Number(msg.location.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      sendError(socket, 'Invalid location coordinates');
+      return;
+    }
+    cleanLocation = {
+      lat,
+      lng,
+      accuracy: typeof msg.location.accuracy === 'number' ? Math.round(msg.location.accuracy) : undefined,
+      isLive: Boolean(msg.location.isLive),
+      liveExpiresAt: typeof msg.location.liveExpiresAt === 'number' ? msg.location.liveExpiresAt : undefined,
+      isStopped: Boolean(msg.location.isStopped),
+      updatedAt: ts()
+    };
+  }
+
+  if (!conversationId || (!text && cleanAttachments.length === 0 && !cleanLocation) || text.length > 4000) {
     sendError(socket, 'Invalid message');
     return;
   }
@@ -1106,13 +1136,14 @@ function handleSendMessage(session, msg) {
   const msgId = generateId('msg');
   const seq = allocateSeq(conversationId);
   const now = ts();
-  const kind = cleanAttachments.length > 0 ? cleanAttachments[0].category : 'text';
+  const kind = cleanLocation ? 'location' : (cleanAttachments.length > 0 ? cleanAttachments[0].category : 'text');
   const attachmentJson = cleanAttachments.length > 0 ? JSON.stringify(cleanAttachments) : null;
+  const locationJson = cleanLocation ? JSON.stringify(cleanLocation) : null;
 
   db.prepare(`
-    INSERT INTO messages (id, conversation_id, from_user_id, text, timestamp, seq, kind, attachment_json)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(msgId, conversationId, session.userId, text, now, seq, kind, attachmentJson);
+    INSERT INTO messages (id, conversation_id, from_user_id, text, timestamp, seq, kind, attachment_json, location_json)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(msgId, conversationId, session.userId, text, now, seq, kind, attachmentJson, locationJson);
 
   const messageObj = {
     type: 'message',
@@ -1127,10 +1158,65 @@ function handleSendMessage(session, msg) {
     seq,
     kind,
     ...(msg.clientTempId ? { clientTempId: msg.clientTempId } : {}),
-    ...(cleanAttachments.length > 0 ? { attachment: cleanAttachments[0], attachments: cleanAttachments } : {})
+    ...(cleanAttachments.length > 0 ? { attachment: cleanAttachments[0], attachments: cleanAttachments } : {}),
+    ...(cleanLocation ? { location: cleanLocation } : {})
   };
 
   broadcastToConversation(conversationId, messageObj);
+}
+
+function handleRecording(session, msg) {
+  const conversationId = msg.conversationId;
+  if (!conversationId) return;
+  if (conversationId !== 'public_general' && !isMember(session.userId, conversationId)) return;
+
+  broadcastToConversation(conversationId, {
+    type: 'recording',
+    conversationId,
+    userId: session.userId,
+    username: session.username,
+    isRecording: Boolean(msg.isRecording)
+  }, session.userId);
+}
+
+function handleUpdateLiveLocation(session, msg) {
+  const { socket } = session;
+  const messageId = msg.messageId;
+  const conversationId = msg.conversationId;
+  if (!messageId || !conversationId) return;
+
+  const rawMsg = db.prepare('SELECT * FROM messages WHERE id = ?').get(messageId);
+  if (!rawMsg || rawMsg.from_user_id !== session.userId || rawMsg.kind !== 'location') {
+    sendError(socket, 'Unauthorized live location update');
+    return;
+  }
+
+  let existingLoc = {};
+  try {
+    existingLoc = JSON.parse(rawMsg.location_json || '{}');
+  } catch (e) {}
+
+  const lat = msg.lat !== undefined ? Number(msg.lat) : existingLoc.lat;
+  const lng = msg.lng !== undefined ? Number(msg.lng) : existingLoc.lng;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+  const updatedLoc = {
+    ...existingLoc,
+    lat,
+    lng,
+    accuracy: typeof msg.accuracy === 'number' ? Math.round(msg.accuracy) : existingLoc.accuracy,
+    isStopped: msg.isStopped !== undefined ? Boolean(msg.isStopped) : Boolean(existingLoc.isStopped),
+    updatedAt: ts()
+  };
+
+  db.prepare('UPDATE messages SET location_json = ? WHERE id = ?').run(JSON.stringify(updatedLoc), messageId);
+
+  broadcastToConversation(conversationId, {
+    type: 'live_location_updated',
+    messageId,
+    conversationId,
+    location: updatedLoc
+  });
 }
 
 function handleFetchConversations(session) {
@@ -1154,6 +1240,12 @@ function handleFetchConversations(session) {
 
     const lastMsg = db.prepare('SELECT * FROM messages WHERE conversation_id = ? AND id NOT IN (SELECT message_id FROM deleted_messages_for_me WHERE user_id = ?) ORDER BY seq DESC, timestamp DESC LIMIT 1').get(conv.id, session.userId);
     let lastPreview = lastMsg ? lastMsg.text : null;
+    if (lastMsg && !lastPreview && lastMsg.location_json) {
+      try {
+        const loc = JSON.parse(lastMsg.location_json);
+        lastPreview = loc.isLive && !loc.isStopped ? '📍 Live Location' : '📍 Shared Location';
+      } catch (e) {}
+    }
     if (lastMsg && !lastPreview && lastMsg.attachment_json) {
       try {
         const parsed = JSON.parse(lastMsg.attachment_json);
