@@ -1,40 +1,42 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useMotionValue, useSpring } from 'framer-motion';
 
-type CursorMode = 'default' | 'pointer' | 'text';
+type CursorMode = 'default' | 'pointer' | 'text' | 'message';
 
-interface ClickRipple {
+interface PacketBurst {
   id: number;
   x: number;
   y: number;
 }
 
 /**
- * Watermelon UI-inspired Cursor Spotlight, Spring Follower & Interactive Morphing
- * - Instant 1:1 precision center dot
- * - Smooth spring-trailing outer ring that morphs over buttons, links, and text inputs
- * - Click ripple feedback on mouse down
- * - Automatically disabled on touch devices
+ * SocketChat Domain Cursor
+ * Tailored for a Real-Time Socket Chat & Collaborative Messaging platform:
+ * - Default: Precision socket-node core + mini speech-bubble frame
+ * - Interactive Hover: Expands into an active signal-lock chat bubble
+ * - Message Bubble Hover: Subtle collaborative-bubble aura
+ * - Text Input Hover: Morphs into a sleek chat-composer caret bar
+ * - Click: Emits a Socket Packet Transmission burst (expanding bubble + 4-way packet sparks)
  */
 export const CursorSpotlight: React.FC<{ theme?: 'dark' | 'light' }> = ({ theme = 'dark' }) => {
   const [isFinePointer, setIsFinePointer] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
   const [cursorMode, setCursorMode] = useState<CursorMode>('default');
   const [isPressed, setIsPressed] = useState(false);
-  const [ripples, setRipples] = useState<ClickRipple[]>([]);
+  const [bursts, setBursts] = useState<PacketBurst[]>([]);
 
   const mouseX = useMotionValue(-100);
   const mouseY = useMotionValue(-100);
 
-  // Instant center dot
-  const dotX = useSpring(mouseX, { damping: 45, stiffness: 900, mass: 0.15 });
-  const dotY = useSpring(mouseY, { damping: 45, stiffness: 900, mass: 0.15 });
+  // Instant 1:1 socket-node core
+  const dotX = useSpring(mouseX, { damping: 45, stiffness: 950, mass: 0.12 });
+  const dotY = useSpring(mouseY, { damping: 45, stiffness: 950, mass: 0.12 });
 
-  // Smooth trailing ring
-  const ringX = useSpring(mouseX, { damping: 24, stiffness: 240, mass: 0.55 });
-  const ringY = useSpring(mouseY, { damping: 24, stiffness: 240, mass: 0.55 });
+  // Spring-trailing speech-bubble frame
+  const bubbleX = useSpring(mouseX, { damping: 24, stiffness: 260, mass: 0.5 });
+  const bubbleY = useSpring(mouseY, { damping: 24, stiffness: 260, mass: 0.5 });
 
-  // Soft ambient aura
+  // Soft ambient signal aura
   const auraX = useSpring(mouseX, { damping: 32, stiffness: 160, mass: 0.8 });
   const auraY = useSpring(mouseY, { damping: 32, stiffness: 160, mass: 0.8 });
 
@@ -58,6 +60,8 @@ export const CursorSpotlight: React.FC<{ theme?: 'dark' | 'light' }> = ({ theme 
           )
         ) {
           setCursorMode('pointer');
+        } else if (target.closest('.message-bubble, .fillable-card-container')) {
+          setCursorMode('message');
         } else {
           setCursorMode('default');
         }
@@ -67,10 +71,10 @@ export const CursorSpotlight: React.FC<{ theme?: 'dark' | 'light' }> = ({ theme 
     const onDown = (e: MouseEvent) => {
       setIsPressed(true);
       const id = Date.now() + Math.random();
-      setRipples(prev => [...prev.slice(-3), { id, x: e.clientX, y: e.clientY }]);
+      setBursts(prev => [...prev.slice(-3), { id, x: e.clientX, y: e.clientY }]);
       setTimeout(() => {
-        setRipples(prev => prev.filter(r => r.id !== id));
-      }, 450);
+        setBursts(prev => prev.filter(b => b.id !== id));
+      }, 480);
     };
 
     const onUp = () => setIsPressed(false);
@@ -91,65 +95,81 @@ export const CursorSpotlight: React.FC<{ theme?: 'dark' | 'light' }> = ({ theme 
 
   if (!isFinePointer || !isVisible) return null;
 
-  const ringScale = isPressed
-    ? 0.75
+  const isLight = theme === 'light';
+  const bubbleScale = isPressed
+    ? 0.76
     : cursorMode === 'pointer'
-      ? 1.5
-      : cursorMode === 'text'
-        ? 0.45
-        : 1;
-
-  const ringOpacity = cursorMode === 'text' ? 0.3 : 1;
+      ? 1.38
+      : cursorMode === 'message'
+        ? 1.18
+        : cursorMode === 'text'
+          ? 0.55
+          : 1;
 
   return (
     <div className="wm-cursor-layer" aria-hidden="true">
-      {/* Soft ambient aura */}
-      <motion.div
-        className="wm-cursor-anchor"
-        style={{ x: auraX, y: auraY }}
-      >
-        <div className={`wm-cursor-aura ${theme === 'light' ? 'light' : 'dark'}`} />
+      {/* Ambient Socket Signal Aura */}
+      <motion.div className="wm-cursor-anchor" style={{ x: auraX, y: auraY }}>
+        <div className={`wm-cursor-aura ${isLight ? 'light' : 'dark'}`} />
       </motion.div>
 
-      {/* Spring-trailing morphing ring */}
-      <motion.div
-        className="wm-cursor-anchor"
-        style={{ x: ringX, y: ringY }}
-      >
+      {/* Spring-Trailing Chat-Bubble Cursor Frame */}
+      <motion.div className="wm-cursor-anchor" style={{ x: bubbleX, y: bubbleY }}>
         <motion.div
-          className={`wm-cursor-ring ${theme === 'light' ? 'light' : 'dark'} mode-${cursorMode}`}
-          animate={{ scale: ringScale, opacity: ringOpacity }}
-          transition={{ type: 'spring', stiffness: 420, damping: 26 }}
-        />
-      </motion.div>
-
-      {/* Precision center dot */}
-      <motion.div
-        className="wm-cursor-anchor"
-        style={{ x: dotX, y: dotY }}
-      >
-        <motion.div
-          className={`wm-cursor-dot ${theme === 'light' ? 'light' : 'dark'}`}
+          className={`sc-cursor-bubble ${isLight ? 'light' : 'dark'} mode-${cursorMode}`}
           animate={{
-            scale: isPressed ? 1.5 : cursorMode === 'pointer' ? 0.6 : 1,
+            scale: bubbleScale,
+            rotate: cursorMode === 'pointer' ? -6 : 0,
             opacity: cursorMode === 'text' ? 0 : 1
           }}
-          transition={{ duration: 0.12 }}
+          transition={{ type: 'spring', stiffness: 420, damping: 25 }}
         />
       </motion.div>
 
-      {/* Click Ripples */}
+      {/* Precision Socket-Node Core (morphs into Composer Caret on text inputs) */}
+      <motion.div className="wm-cursor-anchor" style={{ x: dotX, y: dotY }}>
+        <motion.div
+          className={`sc-cursor-core ${isLight ? 'light' : 'dark'} mode-${cursorMode}`}
+          animate={{
+            width: cursorMode === 'text' ? 2.5 : 7,
+            height: cursorMode === 'text' ? 20 : 7,
+            borderRadius: cursorMode === 'text' ? 2 : 999,
+            scale: isPressed ? 1.45 : 1
+          }}
+          transition={{ type: 'spring', stiffness: 520, damping: 28 }}
+        />
+      </motion.div>
+
+      {/* Socket Packet Transmission Bursts on Click */}
       <AnimatePresence>
-        {ripples.map(r => (
-          <motion.div
-            key={r.id}
-            className={`wm-click-ripple ${theme === 'light' ? 'light' : 'dark'}`}
-            style={{ left: r.x, top: r.y }}
-            initial={{ scale: 0.2, opacity: 0.65 }}
-            animate={{ scale: 2.1, opacity: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.42, ease: 'easeOut' }}
-          />
+        {bursts.map(b => (
+          <div
+            key={b.id}
+            className="sc-packet-burst"
+            style={{ left: b.x, top: b.y }}
+          >
+            <motion.div
+              className={`sc-burst-bubble ${isLight ? 'light' : 'dark'}`}
+              initial={{ scale: 0.35, opacity: 0.8 }}
+              animate={{ scale: 2.0, opacity: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.42, ease: 'easeOut' }}
+            />
+            {[
+              { dx: 16, dy: -16 },
+              { dx: -16, dy: -16 },
+              { dx: 16, dy: 16 },
+              { dx: -16, dy: 16 }
+            ].map((dir, i) => (
+              <motion.span
+                key={i}
+                className={`sc-burst-spark ${isLight ? 'light' : 'dark'}`}
+                initial={{ x: 0, y: 0, scale: 1, opacity: 0.95 }}
+                animate={{ x: dir.dx, y: dir.dy, scale: 0.2, opacity: 0 }}
+                transition={{ duration: 0.38, ease: 'easeOut' }}
+              />
+            ))}
+          </div>
         ))}
       </AnimatePresence>
     </div>

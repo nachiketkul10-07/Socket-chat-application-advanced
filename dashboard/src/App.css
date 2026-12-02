@@ -5527,3 +5527,117 @@
     overflow-y: auto;
   }
 }
+
+
+/* ==========================================
+   SocketChat Domain Cursor (Chat Bubble + Socket Node + Packet Burst)
+   ========================================== */
+.sc-cursor-bubble {
+  position: absolute;
+  top: -15px;
+  left: -15px;
+  width: 30px;
+  height: 28px;
+  border-radius: 11px 11px 11px 3px;
+  pointer-events: none;
+  transform-origin: center center;
+}
+
+.sc-cursor-bubble.dark {
+  border: 1.6px solid rgba(129, 140, 248, 0.65);
+  background: rgba(99, 102, 241, 0.06);
+  box-shadow: 0 0 14px rgba(99, 102, 241, 0.25);
+}
+
+.sc-cursor-bubble.light {
+  border: 1.6px solid rgba(37, 99, 235, 0.58);
+  background: rgba(37, 99, 235, 0.05);
+  box-shadow: 0 0 12px rgba(37, 99, 235, 0.16);
+}
+
+.sc-cursor-bubble.mode-pointer.dark {
+  border-color: rgba(165, 180, 252, 0.95);
+  background: rgba(99, 102, 241, 0.16);
+}
+
+.sc-cursor-bubble.mode-pointer.light {
+  border-color: rgba(29, 78, 216, 0.88);
+  background: rgba(37, 99, 235, 0.12);
+}
+
+.sc-cursor-bubble.mode-message.dark {
+  border-color: rgba(52, 211, 153, 0.8);
+  background: rgba(16, 185, 129, 0.1);
+}
+
+.sc-cursor-bubble.mode-message.light {
+  border-color: rgba(5, 150, 105, 0.72);
+  background: rgba(16, 185, 129, 0.08);
+}
+
+.sc-cursor-core {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.sc-cursor-core.dark {
+  background: #34d399;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.8);
+}
+
+.sc-cursor-core.light {
+  background: #2563eb;
+  box-shadow: 0 0 6px rgba(37, 99, 235, 0.5);
+}
+
+.sc-cursor-core.mode-text.dark {
+  background: #60a5fa;
+  box-shadow: 0 0 10px rgba(96, 165, 250, 0.75);
+}
+
+.sc-cursor-core.mode-text.light {
+  background: #1d4ed8;
+  box-shadow: 0 0 8px rgba(29, 78, 216, 0.45);
+}
+
+.sc-packet-burst {
+  position: fixed;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.sc-burst-bubble {
+  position: absolute;
+  top: -14px;
+  left: -14px;
+  width: 28px;
+  height: 26px;
+  border-radius: 10px 10px 10px 3px;
+}
+
+.sc-burst-bubble.dark {
+  border: 1.5px solid rgba(52, 211, 153, 0.75);
+}
+
+.sc-burst-bubble.light {
+  border: 1.5px solid rgba(37, 99, 235, 0.65);
+}
+
+.sc-burst-spark {
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+}
+
+.sc-burst-spark.dark {
+  background: #34d399;
+}
+
+.sc-burst-spark.light {
+  background: #2563eb;
+}
