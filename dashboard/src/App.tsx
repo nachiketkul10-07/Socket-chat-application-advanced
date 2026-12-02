@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Paperclip, ClipboardList, Send, X } from 'lucide-react';
 import { wsService } from './websocket';
 import { User, Conversation, Message, MessageAttachment, Notification, Suggestion, ServerMessage, GroupMember, TypingIndicator, getAvatarGradient } from './types';
 import { CreateGroupModal } from './components/CreateGroupModal';
@@ -8,6 +10,7 @@ import { FillableMessageCard } from './components/FillableMessageCard';
 import { FillableMessageBuilder } from './components/FillableMessageBuilder';
 import { DeleteMessageModal } from './components/DeleteMessageModal';
 import { ProfileModal } from './components/ProfileModal';
+import { CursorSpotlight, MagneticButton } from './components/WatermelonUI';
 import { playMessageNotificationSound } from './utils/notificationSound';
 import './App.css';
 
@@ -982,17 +985,23 @@ function App() {
   if (!currentUser) {
     return (
       <div className={`login-container ${theme === 'light' ? 'theme-light' : ''}`} data-theme={theme}>
-        <button
+        <CursorSpotlight theme={theme} />
+        <MagneticButton
           type="button"
           className="login-theme-toggle"
           onClick={() => setTheme(prev => prev === 'dark' ? 'light' : 'dark')}
           title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
         >
           {theme === 'dark' ? '☀️ Light' : '🌙 Dark'}
-        </button>
+        </MagneticButton>
         <div className="login-glow-orb orb-1"></div>
         <div className="login-glow-orb orb-2"></div>
-        <div className="login-box">
+        <motion.div
+          className="login-box"
+          initial={{ opacity: 0, y: 18, scale: 0.97 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ type: 'spring', stiffness: 320, damping: 26 }}
+        >
           <div className="login-brand-badge">
             <span className="brand-logo-icon">💬</span>
             <span className="brand-engine-tag">C++ Winsock Engine</span>
@@ -1097,9 +1106,9 @@ function App() {
               🛡️ <strong>PIN Protected:</strong> No one can login to your profile without your secret PIN.
             </div>
 
-            <button className="btn-login-submit" onClick={() => handleLogin()}>
+            <MagneticButton className="btn-login-submit" onClick={() => handleLogin()}>
               Secure Login / Connect 🚀
-            </button>
+            </MagneticButton>
           </div>
 
           <div className="login-tech-specs">
@@ -1108,13 +1117,14 @@ function App() {
             <span className="spec-badge">💾 SQLite DB</span>
             <span className="spec-badge">🔒 PIN Security</span>
           </div>
-        </div>
+        </motion.div>
       </div>
     );
   }
 
   return (
     <div className={`app ${theme === 'light' ? 'theme-light' : ''}`} data-theme={theme}>
+      <CursorSpotlight theme={theme} />
       <TopNav
         currentUser={currentUser}
         isConnected={isConnected}
@@ -1151,24 +1161,26 @@ function App() {
       <div className={`main-content ${!isRightPanelOpen ? 'right-panel-hidden' : ''}`}>
         <div className={`left-panel ${isMobileConversationListOpen ? 'mobile-visible' : ''}`}>
           <div className="chat-tabs">
-            <button
-              className={activeTab === 'public' ? 'active' : ''}
-              onClick={() => setActiveTab('public')}
-            >
-              Public
-            </button>
-            <button
-              className={activeTab === 'group' ? 'active' : ''}
-              onClick={() => setActiveTab('group')}
-            >
-              Groups
-            </button>
-            <button
-              className={activeTab === 'direct' ? 'active' : ''}
-              onClick={() => setActiveTab('direct')}
-            >
-              Directs
-            </button>
+            {(['public', 'group', 'direct'] as const).map(tab => (
+              <button
+                key={tab}
+                type="button"
+                className={activeTab === tab ? 'active' : ''}
+                onClick={() => setActiveTab(tab)}
+                style={{ position: 'relative' }}
+              >
+                {activeTab === tab && (
+                  <motion.span
+                    layoutId="activeChatTabPill"
+                    className="wm-tab-pill"
+                    transition={{ type: 'spring', stiffness: 450, damping: 32 }}
+                  />
+                )}
+                <span style={{ position: 'relative', zIndex: 1 }}>
+                  {tab === 'public' ? 'Public' : tab === 'group' ? 'Groups' : 'Directs'}
+                </span>
+              </button>
+            ))}
           </div>
 
           {activeTab === 'group' && (
@@ -1312,9 +1324,12 @@ function App() {
                     const senderAvatar = getAvatarGradient(senderName);
 
                     return (
-                      <div
+                      <motion.div
                         key={msg.id}
-                        className={`message ${isOwn ? 'own' : 'other'} ${isDeleted ? 'message-deleted' : ''}`}
+                        initial={{ opacity: 0, y: 10, scale: 0.98 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                        className={`message ${isOwn ? 'own' : 'other'} ${isDeleted ? 'message-deleted' : ''} ${msg.isSending ? 'message-sending' : ''}`}
                         onDoubleClick={() => !isDeleted && handlePromptDeleteMessage(msg)}
                         onTouchStart={() => !isDeleted && handleTouchStart(msg)}
                         onTouchEnd={handleTouchEndOrMove}
@@ -1440,7 +1455,7 @@ function App() {
                             )}
                           </div>
                         </div>
-                      </div>
+                      </motion.div>
                     );
                   })
                 )}
@@ -1516,23 +1531,24 @@ function App() {
                   accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.json,.md"
                   onChange={handleFileSelect}
                 />
-                <button
+                <MagneticButton
                   type="button"
                   className="btn-attach-file"
                   onClick={() => fileInputRef.current?.click()}
                   title="Share Multiple Images or Documents (up to 5 files, max 5 MB each)"
                   aria-label="Attach images or documents"
                 >
-                  📎
-                </button>
-                <button
+                  <Paperclip size={17} strokeWidth={2.2} />
+                </MagneticButton>
+                <MagneticButton
                   type="button"
                   className="btn-create-fillable"
                   onClick={handleOpenFillableBuilder}
                   title="Create Live Collaborative Fill-in Message"
                 >
-                  📋 Live Fill-in
-                </button>
+                  <ClipboardList size={15} strokeWidth={2.2} />
+                  <span>Live Fill-in</span>
+                </MagneticButton>
                 <input
                   type="text"
                   placeholder={pendingAttachments.length > 0 ? 'Add a caption (optional)...' : 'Type a message...'}
@@ -1541,10 +1557,12 @@ function App() {
                   onPaste={handleComposerPaste}
                   onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
                 />
-                <button className="btn-send-message" onClick={handleSendMessage}>
+                <MagneticButton className="btn-send-message" onClick={handleSendMessage}>
                   <span>Send</span>
-                  <span className="btn-send-icon">➤</span>
-                </button>
+                  <span className="btn-send-icon">
+                    <Send size={15} strokeWidth={2.3} />
+                  </span>
+                </MagneticButton>
               </div>
             </>
           ) : (
@@ -1715,33 +1733,48 @@ function App() {
       />
 
       {/* Image Lightbox Modal */}
-      {lightboxImage && (
-        <div className="image-lightbox-overlay" onClick={() => setLightboxImage(null)}>
-          <div className="image-lightbox-content" onClick={(e) => e.stopPropagation()}>
-            <div className="image-lightbox-header">
-              <span className="image-lightbox-title">{lightboxImage.fileName}</span>
-              <div className="image-lightbox-actions">
-                <a
-                  href={lightboxImage.dataUrl}
-                  download={lightboxImage.fileName}
-                  className="btn-lightbox-download"
-                >
-                  ⬇ Download
-                </a>
-                <button
-                  type="button"
-                  className="btn-lightbox-close"
-                  onClick={() => setLightboxImage(null)}
-                  aria-label="Close preview"
-                >
-                  ✕
-                </button>
+      <AnimatePresence>
+        {lightboxImage && (
+          <motion.div
+            className="image-lightbox-overlay"
+            onClick={() => setLightboxImage(null)}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+          >
+            <motion.div
+              className="image-lightbox-content"
+              onClick={(e) => e.stopPropagation()}
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+            >
+              <div className="image-lightbox-header">
+                <span className="image-lightbox-title">{lightboxImage.fileName}</span>
+                <div className="image-lightbox-actions">
+                  <a
+                    href={lightboxImage.dataUrl}
+                    download={lightboxImage.fileName}
+                    className="btn-lightbox-download"
+                  >
+                    ⬇ Download
+                  </a>
+                  <button
+                    type="button"
+                    className="btn-lightbox-close"
+                    onClick={() => setLightboxImage(null)}
+                    aria-label="Close preview"
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
               </div>
-            </div>
-            <img src={lightboxImage.dataUrl} alt={lightboxImage.fileName} className="image-lightbox-img" />
-          </div>
-        </div>
-      )}
+              <img src={lightboxImage.dataUrl} alt={lightboxImage.fileName} className="image-lightbox-img" />
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
