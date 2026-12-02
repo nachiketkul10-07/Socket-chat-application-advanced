@@ -5334,3 +5334,196 @@
   transform: translate(2px, -1px) rotate(-8deg);
   transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
+
+
+/* ==========================================
+   Enhanced Cursor Dot, Morphing Ring & Universal Screen Responsiveness
+   ========================================== */
+.wm-cursor-anchor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.wm-cursor-aura {
+  position: absolute;
+  top: -110px;
+  left: -110px;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.wm-cursor-ring {
+  position: absolute;
+  top: -15px;
+  left: -15px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  pointer-events: none;
+  transform-origin: center center;
+}
+
+.wm-cursor-ring.mode-pointer.dark {
+  background: rgba(99, 102, 241, 0.14);
+  border-color: rgba(165, 180, 252, 0.85);
+}
+
+.wm-cursor-ring.mode-pointer.light {
+  background: rgba(37, 99, 235, 0.1);
+  border-color: rgba(37, 99, 235, 0.78);
+}
+
+.wm-cursor-dot {
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.wm-cursor-dot.dark {
+  background: #818cf8;
+  box-shadow: 0 0 8px rgba(129, 140, 248, 0.75);
+}
+
+.wm-cursor-dot.light {
+  background: #2563eb;
+  box-shadow: 0 0 6px rgba(37, 99, 235, 0.45);
+}
+
+.wm-click-ripple {
+  position: fixed;
+  width: 28px;
+  height: 28px;
+  margin-left: -14px;
+  margin-top: -14px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.wm-click-ripple.dark {
+  border: 2px solid rgba(129, 140, 248, 0.7);
+}
+
+.wm-click-ripple.light {
+  border: 2px solid rgba(37, 99, 235, 0.55);
+}
+
+/* Universal Screen Fluidity: Laptops & Tablets (1101px - 1360px) */
+@media (min-width: 1101px) and (max-width: 1360px) {
+  .left-panel {
+    width: clamp(245px, 23vw, 310px);
+  }
+
+  .right-panel {
+    width: clamp(250px, 23vw, 310px);
+  }
+
+  .nav-center {
+    flex: 1 1 200px;
+    min-width: 160px;
+    margin: 0 12px;
+  }
+}
+
+/* Ultrawide Monitors (>= 1800px) */
+@media (min-width: 1800px) {
+  .message {
+    max-width: min(72%, 780px);
+  }
+}
+
+/* Mobile & Narrow Screens (<= 640px) - Zero Overflow Guarantee */
+@media (max-width: 640px) {
+  .top-nav {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .brand-title {
+    font-size: 15px;
+  }
+
+  .panel-toggle-text,
+  .logout-text,
+  .user-details-compact {
+    display: none;
+  }
+
+  .panel-toggle-btn {
+    padding: 6px 9px;
+  }
+
+  .user-profile-trigger {
+    padding: 2px;
+  }
+
+  .logout-btn {
+    padding: 7px 9px;
+    margin-left: 2px;
+  }
+
+  .message-composer {
+    padding: 8px;
+    gap: 6px;
+  }
+
+  .btn-create-fillable span,
+  .btn-send-message span:first-child {
+    display: none;
+  }
+
+  .btn-create-fillable,
+  .btn-send-message {
+    padding: 9px 11px;
+    min-width: 40px;
+    justify-content: center;
+  }
+
+  .message-image-preview {
+    max-width: min(240px, 72vw);
+  }
+
+  .message-document-card {
+    min-width: 180px;
+    max-width: 74vw;
+  }
+}
+
+/* Extra Narrow Screens (<= 400px, e.g. 320px-375px phones) */
+@media (max-width: 400px) {
+  .connection-badge .status-label {
+    display: none;
+  }
+
+  .connection-badge {
+    padding: 4px 6px;
+    margin-left: 4px;
+  }
+
+  .icon-toggle-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .login-box {
+    padding: 22px 14px;
+  }
+}
+
+/* Short Landscape Viewports */
+@media (max-height: 560px) {
+  .modal-content {
+    max-height: 92dvh;
+    overflow-y: auto;
+  }
+}

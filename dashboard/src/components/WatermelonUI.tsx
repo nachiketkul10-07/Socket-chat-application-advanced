@@ -1,22 +1,42 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { motion, useMotionValue, useSpring } from 'framer-motion';
+import { AnimatePresence, motion, useMotionValue, useSpring } from 'framer-motion';
+
+type CursorMode = 'default' | 'pointer' | 'text';
+
+interface ClickRipple {
+  id: number;
+  x: number;
+  y: number;
+}
 
 /**
- * Watermelon UI-inspired Cursor Spotlight & Spring Follower
- * Renders a subtle, hardware-accelerated radial glow and trailing ring on desktop pointers.
+ * Watermelon UI-inspired Cursor Spotlight, Spring Follower & Interactive Morphing
+ * - Instant 1:1 precision center dot
+ * - Smooth spring-trailing outer ring that morphs over buttons, links, and text inputs
+ * - Click ripple feedback on mouse down
+ * - Automatically disabled on touch devices
  */
 export const CursorSpotlight: React.FC<{ theme?: 'dark' | 'light' }> = ({ theme = 'dark' }) => {
   const [isFinePointer, setIsFinePointer] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
+  const [cursorMode, setCursorMode] = useState<CursorMode>('default');
+  const [isPressed, setIsPressed] = useState(false);
+  const [ripples, setRipples] = useState<ClickRipple[]>([]);
 
   const mouseX = useMotionValue(-100);
   const mouseY = useMotionValue(-100);
 
-  const smoothX = useSpring(mouseX, { damping: 28, stiffness: 320, mass: 0.5 });
-  const smoothY = useSpring(mouseY, { damping: 28, stiffness: 320, mass: 0.5 });
+  // Instant center dot
+  const dotX = useSpring(mouseX, { damping: 45, stiffness: 900, mass: 0.15 });
+  const dotY = useSpring(mouseY, { damping: 45, stiffness: 900, mass: 0.15 });
 
-  const trailX = useSpring(mouseX, { damping: 22, stiffness: 180, mass: 0.8 });
-  const trailY = useSpring(mouseY, { damping: 22, stiffness: 180, mass: 0.8 });
+  // Smooth trailing ring
+  const ringX = useSpring(mouseX, { damping: 24, stiffness: 240, mass: 0.55 });
+  const ringY = useSpring(mouseY, { damping: 24, stiffness: 240, mass: 0.55 });
+
+  // Soft ambient aura
+  const auraX = useSpring(mouseX, { damping: 32, stiffness: 160, mass: 0.8 });
+  const auraY = useSpring(mouseY, { damping: 32, stiffness: 160, mass: 0.8 });
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
@@ -27,32 +47,111 @@ export const CursorSpotlight: React.FC<{ theme?: 'dark' | 'light' }> = ({ theme 
       mouseX.set(e.clientX);
       mouseY.set(e.clientY);
       if (!isVisible) setIsVisible(true);
+
+      const target = e.target as HTMLElement | null;
+      if (target) {
+        if (target.closest('input, textarea, select')) {
+          setCursorMode('text');
+        } else if (
+          target.closest(
+            'button, a, [role="button"], .conversation-item, .quick-user-chip, .message-image-preview, .picker-user-row, .user-selection-item, .brand-logo'
+          )
+        ) {
+          setCursorMode('pointer');
+        } else {
+          setCursorMode('default');
+        }
+      }
     };
 
+    const onDown = (e: MouseEvent) => {
+      setIsPressed(true);
+      const id = Date.now() + Math.random();
+      setRipples(prev => [...prev.slice(-3), { id, x: e.clientX, y: e.clientY }]);
+      setTimeout(() => {
+        setRipples(prev => prev.filter(r => r.id !== id));
+      }, 450);
+    };
+
+    const onUp = () => setIsPressed(false);
     const onLeave = () => setIsVisible(false);
 
     window.addEventListener('mousemove', onMove, { passive: true });
+    window.addEventListener('mousedown', onDown, { passive: true });
+    window.addEventListener('mouseup', onUp, { passive: true });
     document.addEventListener('mouseleave', onLeave);
+
     return () => {
       window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mousedown', onDown);
+      window.removeEventListener('mouseup', onUp);
       document.removeEventListener('mouseleave', onLeave);
     };
   }, [mouseX, mouseY, isVisible]);
 
   if (!isFinePointer || !isVisible) return null;
 
+  const ringScale = isPressed
+    ? 0.75
+    : cursorMode === 'pointer'
+      ? 1.5
+      : cursorMode === 'text'
+        ? 0.45
+        : 1;
+
+  const ringOpacity = cursorMode === 'text' ? 0.3 : 1;
+
   return (
     <div className="wm-cursor-layer" aria-hidden="true">
-      {/* Soft ambient cursor aura */}
+      {/* Soft ambient aura */}
       <motion.div
-        className={`wm-cursor-aura ${theme === 'light' ? 'light' : 'dark'}`}
-        style={{ x: smoothX, y: smoothY }}
-      />
-      {/* Crisp spring-trailing ring */}
+        className="wm-cursor-anchor"
+        style={{ x: auraX, y: auraY }}
+      >
+        <div className={`wm-cursor-aura ${theme === 'light' ? 'light' : 'dark'}`} />
+      </motion.div>
+
+      {/* Spring-trailing morphing ring */}
       <motion.div
-        className={`wm-cursor-ring ${theme === 'light' ? 'light' : 'dark'}`}
-        style={{ x: trailX, y: trailY }}
-      />
+        className="wm-cursor-anchor"
+        style={{ x: ringX, y: ringY }}
+      >
+        <motion.div
+          className={`wm-cursor-ring ${theme === 'light' ? 'light' : 'dark'} mode-${cursorMode}`}
+          animate={{ scale: ringScale, opacity: ringOpacity }}
+          transition={{ type: 'spring', stiffness: 420, damping: 26 }}
+        />
+      </motion.div>
+
+      {/* Precision center dot */}
+      <motion.div
+        className="wm-cursor-anchor"
+        style={{ x: dotX, y: dotY }}
+      >
+        <motion.div
+          className={`wm-cursor-dot ${theme === 'light' ? 'light' : 'dark'}`}
+          animate={{
+            scale: isPressed ? 1.5 : cursorMode === 'pointer' ? 0.6 : 1,
+            opacity: cursorMode === 'text' ? 0 : 1
+          }}
+          transition={{ duration: 0.12 }}
+        />
+      </motion.div>
+
+      {/* Click Ripples */}
+      <AnimatePresence>
+        {ripples.map(r => (
+          <motion.div
+            key={r.id}
+            className={`wm-click-ripple ${theme === 'light' ? 'light' : 'dark'}`}
+            style={{ left: r.x, top: r.y }}
+            initial={{ scale: 0.2, opacity: 0.65 }}
+            animate={{ scale: 2.1, opacity: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.42, ease: 'easeOut' }}
+          />
+        ))}
+      </AnimatePresence>
     </div>
   );
 };
