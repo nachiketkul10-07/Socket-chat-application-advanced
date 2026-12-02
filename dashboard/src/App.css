@@ -5781,3 +5781,73 @@
 .orbit-flash-ring-inner.light {
   border: 1.5px solid rgba(79, 70, 229, 0.8);
 }
+
+
+/* Crisp High-Contrast SVG Orbit Rings */
+.orbit-svg-outer {
+  position: absolute;
+  top: -22px;
+  left: -22px;
+  pointer-events: none;
+  animation: orbitSpinCCW 5.5s linear infinite;
+}
+
+.orbit-svg-outer.fast-spin {
+  animation-duration: 1.3s;
+}
+
+.orbit-svg-outer.dark circle:first-child {
+  stroke: rgba(129, 140, 248, 0.92);
+  filter: drop-shadow(0 0 6px rgba(99, 102, 241, 0.55));
+}
+
+.orbit-svg-outer.light circle:first-child {
+  stroke: rgba(37, 99, 235, 0.88);
+  filter: drop-shadow(0 0 4px rgba(37, 99, 235, 0.25));
+}
+
+.orbit-svg-outer.mode-pointer.dark circle:first-child {
+  stroke: #a5b4fc;
+}
+
+.orbit-svg-outer.mode-pointer.light circle:first-child {
+  stroke: #1d4ed8;
+}
+
+.orbit-svg-outer.dark .orbit-sat-outer {
+  fill: #a5b4fc;
+}
+
+.orbit-svg-outer.light .orbit-sat-outer {
+  fill: #1d4ed8;
+}
+
+.orbit-svg-inner {
+  position: absolute;
+  top: -14px;
+  left: -14px;
+  pointer-events: none;
+  animation: orbitSpinCW 3.8s linear infinite;
+}
+
+.orbit-svg-inner.fast-spin {
+  animation-duration: 1s;
+}
+
+.orbit-svg-inner.dark circle:first-child {
+  stroke: rgba(52, 211, 153, 0.95);
+  filter: drop-shadow(0 0 6px rgba(16, 185, 129, 0.55));
+}
+
+.orbit-svg-inner.light circle:first-child {
+  stroke: rgba(79, 70, 229, 0.88);
+  filter: drop-shadow(0 0 4px rgba(79, 70, 229, 0.25));
+}
+
+.orbit-svg-inner.dark .orbit-sat-inner {
+  fill: #6ee7b7;
+}
+
+.orbit-svg-inner.light .orbit-sat-inner {
+  fill: #4f46e5;
+}

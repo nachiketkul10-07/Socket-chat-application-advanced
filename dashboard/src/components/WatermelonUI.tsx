@@ -112,25 +112,57 @@ export const CursorSpotlight: React.FC<{ theme?: 'dark' | 'light' }> = ({ theme 
         <div className={`wm-cursor-aura ${isLight ? 'light' : 'dark'}`} />
       </motion.div>
 
-      {/* Outer Orbit Ring (Counter-Clockwise, Snaps Tight & Speeds Up on Hover) */}
+      {/* Outer Orbit Ring (Counter-Clockwise SVG Segmented Arcs + Satellite Dot) */}
       <motion.div className="wm-cursor-anchor" style={{ x: outerX, y: outerY }}>
         <motion.div
           className="wm-cursor-scale-wrap"
           animate={{ scale: outerScale, opacity: ringOpacity }}
           transition={{ type: 'spring', stiffness: 460, damping: 24 }}
         >
-          <div className={`orbit-ring-outer ${isLight ? 'light' : 'dark'} ${isInteractive ? 'fast-spin' : ''} mode-${cursorMode}`} />
+          <svg
+            width="44"
+            height="44"
+            viewBox="0 0 44 44"
+            className={`orbit-svg-outer ${isLight ? 'light' : 'dark'} ${isInteractive ? 'fast-spin' : ''} mode-${cursorMode}`}
+          >
+            <circle
+              cx="22"
+              cy="22"
+              r="19"
+              fill="none"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeDasharray="18 11"
+            />
+            <circle cx="22" cy="3" r="2.2" className="orbit-sat-outer" />
+          </svg>
         </motion.div>
       </motion.div>
 
-      {/* Inner Orbit Ring (Clockwise) */}
+      {/* Inner Orbit Ring (Clockwise SVG Segmented Arcs + Satellite Dot) */}
       <motion.div className="wm-cursor-anchor" style={{ x: innerX, y: innerY }}>
         <motion.div
           className="wm-cursor-scale-wrap"
           animate={{ scale: innerScale, opacity: ringOpacity }}
           transition={{ type: 'spring', stiffness: 480, damping: 26 }}
         >
-          <div className={`orbit-ring-inner ${isLight ? 'light' : 'dark'} ${isInteractive ? 'fast-spin' : ''} mode-${cursorMode}`} />
+          <svg
+            width="28"
+            height="28"
+            viewBox="0 0 28 28"
+            className={`orbit-svg-inner ${isLight ? 'light' : 'dark'} ${isInteractive ? 'fast-spin' : ''} mode-${cursorMode}`}
+          >
+            <circle
+              cx="14"
+              cy="14"
+              r="11.5"
+              fill="none"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeDasharray="10 8"
+            />
+            <circle cx="14" cy="2.5" r="1.8" className="orbit-sat-inner" />
+          </svg>
         </motion.div>
       </motion.div>
 
