@@ -1079,13 +1079,17 @@ function handleSendMessage(session, msg) {
       return;
     }
 
-    const category = mimeType.startsWith('image/') ? 'image' : 'document';
+    const category = mimeType.startsWith('image/')
+      ? 'image'
+      : (mimeType.startsWith('audio/') ? 'audio' : 'document');
+    const durationSec = typeof rawAtt.durationSec === 'number' ? Math.max(0, Math.round(rawAtt.durationSec)) : undefined;
     cleanAttachments.push({
       fileName,
       mimeType,
       fileSize,
       category,
-      dataUrl
+      dataUrl,
+      ...(durationSec !== undefined ? { durationSec } : {})
     });
   }
 
@@ -1155,7 +1159,9 @@ function handleFetchConversations(session) {
         const parsed = JSON.parse(lastMsg.attachment_json);
         const list = Array.isArray(parsed) ? parsed : [parsed];
         if (list.length === 1) {
-          lastPreview = list[0].category === 'image' ? `🖼️ ${list[0].fileName}` : `📄 ${list[0].fileName}`;
+          lastPreview = list[0].category === 'image'
+            ? `🖼️ ${list[0].fileName}`
+            : (list[0].category === 'audio' ? '🎤 Voice message' : `📄 ${list[0].fileName}`);
         } else if (list.length > 1) {
           lastPreview = `📎 ${list.length} attachments`;
         }

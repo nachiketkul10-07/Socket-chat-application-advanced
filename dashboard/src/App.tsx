@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Paperclip, ClipboardList, Send, X } from 'lucide-react';
+import { Paperclip, ClipboardList, Send, X, Mic, Trash2 } from 'lucide-react';
 import { wsService } from './websocket';
 import { User, Conversation, Message, MessageAttachment, Notification, Suggestion, ServerMessage, GroupMember, TypingIndicator, getAvatarGradient } from './types';
 import { CreateGroupModal } from './components/CreateGroupModal';
@@ -51,6 +51,15 @@ function App() {
   const [pendingAttachments, setPendingAttachments] = useState<MessageAttachment[]>([]);
   const [lightboxImage, setLightboxImage] = useState<MessageAttachment | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Voice Message Recording State
+  const [isRecordingVoice, setIsRecordingVoice] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const recordingTimerRef = useRef<any>(null);
+  const recordingStartRef = useRef<number>(0);
+  const shouldSendVoiceRef = useRef<boolean>(false);
 
   // Theme (Light/Dark), Notification Sound, & Profile Modal State
   const [theme, setTheme] = useState<'dark' | 'light'>(() => (localStorage.getItem('chat_theme') === 'light' ? 'light' : 'dark'));
@@ -549,7 +558,11 @@ function App() {
           const msgAtts = msg.attachments && msg.attachments.length > 0 ? msg.attachments : (msg.attachment ? [msg.attachment] : []);
           const attPreview = msgAtts.length > 1
             ? `📎 ${msgAtts.length} attachments`
-            : (msgAtts.length === 1 ? (msgAtts[0].category === 'image' ? `🖼️ ${msgAtts[0].fileName}` : `📄 ${msgAtts[0].fileName}`) : 'New message');
+            : (msgAtts.length === 1
+                ? (msgAtts[0].category === 'image'
+                    ? `🖼️ ${msgAtts[0].fileName}`
+                    : (msgAtts[0].category === 'audio' ? '🎤 Voice message' : `📄 ${msgAtts[0].fileName}`))
+                : 'New message');
           const previewText = msg.kind === 'collaborative_fillin'
             ? '📋 Live Fill-in Message'
             : (msg.text || msg.content || attPreview);
@@ -719,6 +732,137 @@ function App() {
     if (pastedFiles.length > 0) {
       e.preventDefault();
       attachFiles(pastedFiles);
+    }
+  };
+
+  const formatDuration = (sec?: number) => {
+    const s = Math.max(0, Math.round(sec || 0));
+    const mins = Math.floor(s / 60);
+    const rem = s % 60;
+    return `${mins}:${rem < 10 ? '0' : ''}${rem}`;
+  };
+
+  const sendVoiceAttachment = (voiceAtt: MessageAttachment) => {
+    const activeId = activeConversationRef.current;
+    if (!activeId) return;
+
+    const clientTempId = `temp_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
+    if (currentUserRef.current) {
+      const optimisticMsg: Message = {
+        id: clientTempId,
+        clientTempId,
+        isSending: true,
+        conversationId: activeId,
+        fromUserId: currentUserRef.current.id,
+        senderId: currentUserRef.current.id,
+        text: '',
+        content: '',
+        timestamp: Math.floor(Date.now() / 1000),
+        createdAt: Math.floor(Date.now() / 1000),
+        kind: 'audio',
+        attachment: voiceAtt,
+        attachments: [voiceAtt]
+      };
+      setMessages(prev => {
+        const newMap = new Map(prev);
+        const existing = newMap.get(activeId) || [];
+        newMap.set(activeId, [...existing, optimisticMsg]);
+        return newMap;
+      });
+    }
+
+    wsService.send({
+      type: 'message',
+      conversationId: activeId,
+      text: '',
+      clientTempId,
+      attachment: voiceAtt,
+      attachments: [voiceAtt]
+    });
+  };
+
+  const startVoiceRecording = async () => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      alert('Voice recording is not supported in this browser.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
+        : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4');
+
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      audioChunksRef.current = [];
+      shouldSendVoiceRef.current = false;
+      recordingStartRef.current = Date.now();
+      setRecordingSeconds(0);
+      setIsRecordingVoice(true);
+
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) {
+          audioChunksRef.current.push(e.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        stream.getTracks().forEach(t => t.stop());
+        if (recordingTimerRef.current) {
+          clearInterval(recordingTimerRef.current);
+          recordingTimerRef.current = null;
+        }
+        setIsRecordingVoice(false);
+
+        if (!shouldSendVoiceRef.current || audioChunksRef.current.length === 0) return;
+
+        const actualMime = recorder.mimeType || mimeType || 'audio/webm';
+        const blob = new Blob(audioChunksRef.current, { type: actualMime });
+        if (blob.size > 5 * 1024 * 1024) {
+          alert('Voice message exceeds 5 MB limit.');
+          return;
+        }
+        const durationSec = Math.max(1, Math.round((Date.now() - recordingStartRef.current) / 1000));
+        const ext = actualMime.includes('mp4') ? 'm4a' : 'webm';
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+          if (!dataUrl) return;
+          sendVoiceAttachment({
+            fileName: `voice_${Date.now()}.${ext}`,
+            mimeType: actualMime,
+            fileSize: blob.size,
+            category: 'audio',
+            dataUrl,
+            durationSec
+          });
+        };
+        reader.readAsDataURL(blob);
+      };
+
+      mediaRecorderRef.current = recorder;
+      recorder.start(250);
+      recordingTimerRef.current = setInterval(() => {
+        setRecordingSeconds(Math.floor((Date.now() - recordingStartRef.current) / 1000));
+      }, 400);
+    } catch (err) {
+      alert('Microphone permission denied or unavailable.');
+      setIsRecordingVoice(false);
+    }
+  };
+
+  const stopAndSendVoice = () => {
+    shouldSendVoiceRef.current = true;
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop();
+    }
+  };
+
+  const cancelVoiceRecording = () => {
+    shouldSendVoiceRef.current = false;
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop();
+    } else {
+      setIsRecordingVoice(false);
     }
   };
 
@@ -1377,6 +1521,7 @@ function App() {
                                     : (msg.attachment ? [msg.attachment] : []);
                                   if (msgAtts.length === 0) return null;
                                   const imageAtts = msgAtts.filter(a => a.category === 'image');
+                                  const audioAtts = msgAtts.filter(a => a.category === 'audio');
                                   const docAtts = msgAtts.filter(a => a.category === 'document');
                                   return (
                                     <div className="message-attachments-group">
@@ -1412,6 +1557,22 @@ function App() {
                                           ))}
                                         </div>
                                       )}
+                                      {audioAtts.map((att, idx) => (
+                                        <div key={`${att.fileName}_${idx}`} className="message-voice-card" onClick={(e) => e.stopPropagation()}>
+                                          <div className="voice-card-top">
+                                            <span className="voice-card-badge">🎤 Voice Message</span>
+                                            {att.durationSec !== undefined && (
+                                              <span className="voice-card-duration">{formatDuration(att.durationSec)}</span>
+                                            )}
+                                          </div>
+                                          <audio
+                                            controls
+                                            src={att.dataUrl}
+                                            preload="metadata"
+                                            className="voice-audio-player"
+                                          />
+                                        </div>
+                                      ))}
                                       {docAtts.map((att, idx) => (
                                         <div key={`${att.fileName}_${idx}`} className="message-document-card" onClick={(e) => e.stopPropagation()}>
                                           <div className="doc-card-icon">
@@ -1523,46 +1684,91 @@ function App() {
               )}
 
               <div className="message-composer">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  multiple
-                  hidden
-                  accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.json,.md"
-                  onChange={handleFileSelect}
-                />
-                <MagneticButton
-                  type="button"
-                  className="btn-attach-file"
-                  onClick={() => fileInputRef.current?.click()}
-                  title="Share Multiple Images or Documents (up to 5 files, max 5 MB each)"
-                  aria-label="Attach images or documents"
-                >
-                  <Paperclip size={17} strokeWidth={2.2} />
-                </MagneticButton>
-                <MagneticButton
-                  type="button"
-                  className="btn-create-fillable"
-                  onClick={handleOpenFillableBuilder}
-                  title="Create Live Collaborative Fill-in Message"
-                >
-                  <ClipboardList size={15} strokeWidth={2.2} />
-                  <span>Live Fill-in</span>
-                </MagneticButton>
-                <input
-                  type="text"
-                  placeholder={pendingAttachments.length > 0 ? 'Add a caption (optional)...' : 'Type a message...'}
-                  value={messageInput}
-                  onChange={handleInputChange}
-                  onPaste={handleComposerPaste}
-                  onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
-                />
-                <MagneticButton className="btn-send-message" onClick={handleSendMessage}>
-                  <span>Send</span>
-                  <span className="btn-send-icon">
-                    <Send size={15} strokeWidth={2.3} />
-                  </span>
-                </MagneticButton>
+                {isRecordingVoice ? (
+                  <div className="voice-recording-bar">
+                    <div className="voice-rec-left">
+                      <span className="voice-rec-dot" />
+                      <span className="voice-rec-label">Recording</span>
+                      <span className="voice-rec-timer">{formatDuration(recordingSeconds)}</span>
+                      <div className="voice-rec-waves" aria-hidden="true">
+                        <span /><span /><span /><span /><span />
+                      </div>
+                    </div>
+                    <div className="voice-rec-actions">
+                      <MagneticButton
+                        type="button"
+                        className="btn-voice-cancel"
+                        onClick={cancelVoiceRecording}
+                        title="Discard voice message"
+                        aria-label="Cancel voice recording"
+                      >
+                        <Trash2 size={16} />
+                      </MagneticButton>
+                      <MagneticButton
+                        type="button"
+                        className="btn-voice-send"
+                        onClick={stopAndSendVoice}
+                        title="Send voice message"
+                        aria-label="Send voice message"
+                      >
+                        <Send size={16} />
+                        <span>Send</span>
+                      </MagneticButton>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      multiple
+                      hidden
+                      accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.json,.md"
+                      onChange={handleFileSelect}
+                    />
+                    <MagneticButton
+                      type="button"
+                      className="btn-attach-file"
+                      onClick={() => fileInputRef.current?.click()}
+                      title="Share Multiple Images or Documents (up to 5 files, max 5 MB each)"
+                      aria-label="Attach images or documents"
+                    >
+                      <Paperclip size={17} strokeWidth={2.2} />
+                    </MagneticButton>
+                    <MagneticButton
+                      type="button"
+                      className="btn-voice-mic"
+                      onClick={startVoiceRecording}
+                      title="Record Voice Message"
+                      aria-label="Record voice message"
+                    >
+                      <Mic size={17} strokeWidth={2.2} />
+                    </MagneticButton>
+                    <MagneticButton
+                      type="button"
+                      className="btn-create-fillable"
+                      onClick={handleOpenFillableBuilder}
+                      title="Create Live Collaborative Fill-in Message"
+                    >
+                      <ClipboardList size={15} strokeWidth={2.2} />
+                      <span>Live Fill-in</span>
+                    </MagneticButton>
+                    <input
+                      type="text"
+                      placeholder={pendingAttachments.length > 0 ? 'Add a caption (optional)...' : 'Type a message...'}
+                      value={messageInput}
+                      onChange={handleInputChange}
+                      onPaste={handleComposerPaste}
+                      onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
+                    />
+                    <MagneticButton className="btn-send-message" onClick={handleSendMessage}>
+                      <span>Send</span>
+                      <span className="btn-send-icon">
+                        <Send size={15} strokeWidth={2.3} />
+                      </span>
+                    </MagneticButton>
+                  </>
+                )}
               </div>
             </>
           ) : (

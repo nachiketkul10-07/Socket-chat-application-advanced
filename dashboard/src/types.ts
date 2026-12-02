@@ -32,8 +32,9 @@ export interface MessageAttachment {
   fileName: string;
   mimeType: string;
   fileSize: number;
-  category: 'image' | 'document';
+  category: 'image' | 'document' | 'audio';
   dataUrl: string;
+  durationSec?: number;
 }
 
 export interface Message {
