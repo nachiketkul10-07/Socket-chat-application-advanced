@@ -3,40 +3,42 @@ import { AnimatePresence, motion, useMotionValue, useSpring } from 'framer-motio
 
 type CursorMode = 'default' | 'pointer' | 'text' | 'message';
 
-interface PacketBurst {
+interface OrbitFlash {
   id: number;
   x: number;
   y: number;
 }
 
 /**
- * SocketChat Domain Cursor
- * Tailored for a Real-Time Socket Chat & Collaborative Messaging platform:
- * - Default: Precision socket-node core + mini speech-bubble frame
- * - Interactive Hover: Expands into an active signal-lock chat bubble
- * - Message Bubble Hover: Subtle collaborative-bubble aura
- * - Text Input Hover: Morphs into a sleek chat-composer caret bar
- * - Click: Emits a Socket Packet Transmission burst (expanding bubble + 4-way packet sparks)
+ * Dual-Orbit Magnetic Cursor (Futuristic Tech / Watermelon UI Theme)
+ * - Idle: Two thin counter-rotating dashed/segmented rings orbiting a sharp precision dot.
+ * - Hovering Buttons / Chats: Outer ring snaps tight and speeds up smoothly with spring physics.
+ * - Hovering Text Inputs: Fades the orbit rings into a clean vertical I-beam.
+ * - Click: Both rings compress and flash outward.
  */
 export const CursorSpotlight: React.FC<{ theme?: 'dark' | 'light' }> = ({ theme = 'dark' }) => {
   const [isFinePointer, setIsFinePointer] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
   const [cursorMode, setCursorMode] = useState<CursorMode>('default');
   const [isPressed, setIsPressed] = useState(false);
-  const [bursts, setBursts] = useState<PacketBurst[]>([]);
+  const [flashes, setFlashes] = useState<OrbitFlash[]>([]);
 
   const mouseX = useMotionValue(-100);
   const mouseY = useMotionValue(-100);
 
-  // Instant 1:1 socket-node core
+  // Instant 1:1 precision center dot
   const dotX = useSpring(mouseX, { damping: 45, stiffness: 950, mass: 0.12 });
   const dotY = useSpring(mouseY, { damping: 45, stiffness: 950, mass: 0.12 });
 
-  // Spring-trailing speech-bubble frame
-  const bubbleX = useSpring(mouseX, { damping: 24, stiffness: 260, mass: 0.5 });
-  const bubbleY = useSpring(mouseY, { damping: 24, stiffness: 260, mass: 0.5 });
+  // Inner orbit ring (tight spring)
+  const innerX = useSpring(mouseX, { damping: 28, stiffness: 360, mass: 0.35 });
+  const innerY = useSpring(mouseY, { damping: 28, stiffness: 360, mass: 0.35 });
 
-  // Soft ambient signal aura
+  // Outer orbit ring (silky trailing spring)
+  const outerX = useSpring(mouseX, { damping: 22, stiffness: 220, mass: 0.6 });
+  const outerY = useSpring(mouseY, { damping: 22, stiffness: 220, mass: 0.6 });
+
+  // Soft ambient aura
   const auraX = useSpring(mouseX, { damping: 32, stiffness: 160, mass: 0.8 });
   const auraY = useSpring(mouseY, { damping: 32, stiffness: 160, mass: 0.8 });
 
@@ -71,10 +73,10 @@ export const CursorSpotlight: React.FC<{ theme?: 'dark' | 'light' }> = ({ theme 
     const onDown = (e: MouseEvent) => {
       setIsPressed(true);
       const id = Date.now() + Math.random();
-      setBursts(prev => [...prev.slice(-3), { id, x: e.clientX, y: e.clientY }]);
+      setFlashes(prev => [...prev.slice(-3), { id, x: e.clientX, y: e.clientY }]);
       setTimeout(() => {
-        setBursts(prev => prev.filter(b => b.id !== id));
-      }, 480);
+        setFlashes(prev => prev.filter(f => f.id !== id));
+      }, 460);
     };
 
     const onUp = () => setIsPressed(false);
@@ -96,79 +98,74 @@ export const CursorSpotlight: React.FC<{ theme?: 'dark' | 'light' }> = ({ theme 
   if (!isFinePointer || !isVisible) return null;
 
   const isLight = theme === 'light';
-  const bubbleScale = isPressed
-    ? 0.76
-    : cursorMode === 'pointer'
-      ? 1.38
-      : cursorMode === 'message'
-        ? 1.18
-        : cursorMode === 'text'
-          ? 0.55
-          : 1;
+  const isInteractive = cursorMode === 'pointer' || cursorMode === 'message';
+  const isText = cursorMode === 'text';
+
+  const outerScale = isPressed ? 0.65 : isInteractive ? 0.84 : isText ? 0.4 : 1;
+  const innerScale = isPressed ? 0.68 : isInteractive ? 1.18 : isText ? 0.4 : 1;
+  const ringOpacity = isText ? 0 : 1;
 
   return (
     <div className="wm-cursor-layer" aria-hidden="true">
-      {/* Ambient Socket Signal Aura */}
+      {/* Ambient Aura */}
       <motion.div className="wm-cursor-anchor" style={{ x: auraX, y: auraY }}>
         <div className={`wm-cursor-aura ${isLight ? 'light' : 'dark'}`} />
       </motion.div>
 
-      {/* Spring-Trailing Chat-Bubble Cursor Frame */}
-      <motion.div className="wm-cursor-anchor" style={{ x: bubbleX, y: bubbleY }}>
+      {/* Outer Orbit Ring (Counter-Clockwise, Snaps Tight & Speeds Up on Hover) */}
+      <motion.div className="wm-cursor-anchor" style={{ x: outerX, y: outerY }}>
         <motion.div
-          className={`sc-cursor-bubble ${isLight ? 'light' : 'dark'} mode-${cursorMode}`}
-          animate={{
-            scale: bubbleScale,
-            rotate: cursorMode === 'pointer' ? -6 : 0,
-            opacity: cursorMode === 'text' ? 0 : 1
-          }}
-          transition={{ type: 'spring', stiffness: 420, damping: 25 }}
-        />
+          className="wm-cursor-scale-wrap"
+          animate={{ scale: outerScale, opacity: ringOpacity }}
+          transition={{ type: 'spring', stiffness: 460, damping: 24 }}
+        >
+          <div className={`orbit-ring-outer ${isLight ? 'light' : 'dark'} ${isInteractive ? 'fast-spin' : ''} mode-${cursorMode}`} />
+        </motion.div>
       </motion.div>
 
-      {/* Precision Socket-Node Core (morphs into Composer Caret on text inputs) */}
+      {/* Inner Orbit Ring (Clockwise) */}
+      <motion.div className="wm-cursor-anchor" style={{ x: innerX, y: innerY }}>
+        <motion.div
+          className="wm-cursor-scale-wrap"
+          animate={{ scale: innerScale, opacity: ringOpacity }}
+          transition={{ type: 'spring', stiffness: 480, damping: 26 }}
+        >
+          <div className={`orbit-ring-inner ${isLight ? 'light' : 'dark'} ${isInteractive ? 'fast-spin' : ''} mode-${cursorMode}`} />
+        </motion.div>
+      </motion.div>
+
+      {/* Sharp Precision Center Dot -> Morphs into Vertical I-Beam on Text Inputs */}
       <motion.div className="wm-cursor-anchor" style={{ x: dotX, y: dotY }}>
         <motion.div
-          className={`sc-cursor-core ${isLight ? 'light' : 'dark'} mode-${cursorMode}`}
+          className={`orbit-center-dot ${isLight ? 'light' : 'dark'} mode-${cursorMode}`}
           animate={{
-            width: cursorMode === 'text' ? 2.5 : 7,
-            height: cursorMode === 'text' ? 20 : 7,
-            borderRadius: cursorMode === 'text' ? 2 : 999,
-            scale: isPressed ? 1.45 : 1
+            width: isText ? 2.5 : 6,
+            height: isText ? 20 : 6,
+            borderRadius: isText ? 2 : 999,
+            scale: isPressed ? 1.35 : 1
           }}
           transition={{ type: 'spring', stiffness: 520, damping: 28 }}
         />
       </motion.div>
 
-      {/* Socket Packet Transmission Bursts on Click */}
+      {/* Outward Flash Rings on Click */}
       <AnimatePresence>
-        {bursts.map(b => (
-          <div
-            key={b.id}
-            className="sc-packet-burst"
-            style={{ left: b.x, top: b.y }}
-          >
+        {flashes.map(f => (
+          <div key={f.id} className="orbit-flash-wrap" style={{ left: f.x, top: f.y }}>
             <motion.div
-              className={`sc-burst-bubble ${isLight ? 'light' : 'dark'}`}
-              initial={{ scale: 0.35, opacity: 0.8 }}
-              animate={{ scale: 2.0, opacity: 0 }}
+              className={`orbit-flash-ring ${isLight ? 'light' : 'dark'}`}
+              initial={{ scale: 0.4, opacity: 0.9 }}
+              animate={{ scale: 2.2, opacity: 0 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.42, ease: 'easeOut' }}
             />
-            {[
-              { dx: 16, dy: -16 },
-              { dx: -16, dy: -16 },
-              { dx: 16, dy: 16 },
-              { dx: -16, dy: 16 }
-            ].map((dir, i) => (
-              <motion.span
-                key={i}
-                className={`sc-burst-spark ${isLight ? 'light' : 'dark'}`}
-                initial={{ x: 0, y: 0, scale: 1, opacity: 0.95 }}
-                animate={{ x: dir.dx, y: dir.dy, scale: 0.2, opacity: 0 }}
-                transition={{ duration: 0.38, ease: 'easeOut' }}
-              />
-            ))}
+            <motion.div
+              className={`orbit-flash-ring-inner ${isLight ? 'light' : 'dark'}`}
+              initial={{ scale: 0.3, opacity: 0.85 }}
+              animate={{ scale: 1.55, opacity: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.34, ease: 'easeOut' }}
+            />
           </div>
         ))}
       </AnimatePresence>

@@ -5641,3 +5641,143 @@
 .sc-burst-spark.light {
   background: #2563eb;
 }
+
+
+/* ==========================================
+   Dual-Orbit Magnetic Cursor (Futuristic Tech / Watermelon UI)
+   ========================================== */
+@keyframes orbitSpinCW {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+@keyframes orbitSpinCCW {
+  from { transform: rotate(360deg); }
+  to   { transform: rotate(0deg); }
+}
+
+.orbit-ring-outer {
+  position: absolute;
+  top: -18px;
+  left: -18px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: orbitSpinCCW 6s linear infinite;
+}
+
+.orbit-ring-outer.fast-spin {
+  animation-duration: 1.4s;
+}
+
+.orbit-ring-outer.dark {
+  border: 1.5px dashed rgba(129, 140, 248, 0.72);
+  box-shadow: 0 0 12px rgba(99, 102, 241, 0.22);
+}
+
+.orbit-ring-outer.light {
+  border: 1.5px dashed rgba(37, 99, 235, 0.65);
+  box-shadow: 0 0 10px rgba(37, 99, 235, 0.14);
+}
+
+.orbit-ring-outer.mode-pointer.dark {
+  border-color: rgba(165, 180, 252, 0.95);
+}
+
+.orbit-ring-outer.mode-pointer.light {
+  border-color: rgba(29, 78, 216, 0.92);
+}
+
+.orbit-ring-inner {
+  position: absolute;
+  top: -11px;
+  left: -11px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: orbitSpinCW 4.2s linear infinite;
+}
+
+.orbit-ring-inner.fast-spin {
+  animation-duration: 1.1s;
+}
+
+.orbit-ring-inner.dark {
+  border: 1.5px dotted rgba(52, 211, 153, 0.78);
+}
+
+.orbit-ring-inner.light {
+  border: 1.5px dotted rgba(79, 70, 229, 0.72);
+}
+
+.orbit-center-dot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.orbit-center-dot.dark {
+  background: #34d399;
+  box-shadow: 0 0 9px rgba(52, 211, 153, 0.85);
+}
+
+.orbit-center-dot.light {
+  background: #2563eb;
+  box-shadow: 0 0 7px rgba(37, 99, 235, 0.55);
+}
+
+.orbit-center-dot.mode-text.dark {
+  background: #60a5fa;
+  box-shadow: 0 0 10px rgba(96, 165, 250, 0.8);
+}
+
+.orbit-center-dot.mode-text.light {
+  background: #1d4ed8;
+  box-shadow: 0 0 8px rgba(29, 78, 216, 0.45);
+}
+
+.orbit-flash-wrap {
+  position: fixed;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.orbit-flash-ring,
+.orbit-flash-ring-inner {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.orbit-flash-ring {
+  top: -16px;
+  left: -16px;
+  width: 32px;
+  height: 32px;
+}
+
+.orbit-flash-ring-inner {
+  top: -10px;
+  left: -10px;
+  width: 20px;
+  height: 20px;
+}
+
+.orbit-flash-ring.dark {
+  border: 1.5px solid rgba(129, 140, 248, 0.85);
+}
+
+.orbit-flash-ring-inner.dark {
+  border: 1.5px solid rgba(52, 211, 153, 0.9);
+}
+
+.orbit-flash-ring.light {
+  border: 1.5px solid rgba(37, 99, 235, 0.75);
+}
+
+.orbit-flash-ring-inner.light {
+  border: 1.5px solid rgba(79, 70, 229, 0.8);
+}
