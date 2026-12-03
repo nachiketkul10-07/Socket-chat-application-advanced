@@ -238,6 +238,9 @@ function initSchema() {
       created_at INTEGER NOT NULL,
       expires_at INTEGER NOT NULL
     );
+    
+    -- lcfm technique iikde add keliye 
+
 
     -- Live Collaborative Fill-in Messages (LCFM)
     CREATE TABLE IF NOT EXISTS collaborative_messages (

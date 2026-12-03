@@ -2,9 +2,14 @@
 // Compile: g++ -std=c++11 server.cpp -o server.exe -lws2_32
 // Run:     server.exe 8080
 
+// windows api version sets karta to win vista
 #define _WIN32_WINNT 0x0600
+
 #define WIN32_LEAN_AND_MEAN
+
+// windows sathi tcp connection library ahe 
 #include <winsock2.h>
+// additional libraries 
 #include <ws2tcpip.h>
 #include <windows.h>
 
@@ -67,6 +72,8 @@ class ChatServer {
 private:
     int port;
     SOCKET listenSocket;
+
+    // key : value ----> hashmap use kelay client socket , client username store kelay 
     std::map<SOCKET, std::string> clients; // Socket descriptor -> Username
     CRITICAL_SECTION clientsCs;
     Logger logger;
@@ -78,13 +85,19 @@ private:
     };
 
     // Private helper: Send string with \r\n delimiter (required by telnet/curl & Windows terminals)
+    
+    // we created func to send message through tcp socket 
     bool sendLine(SOCKET sock, const std::string& msg) {
         std::string payload = msg + "\r\n";
-        int sent = send(sock, payload.c_str(), (int)payload.size(), 0);
+        int sent = send(sock, // client socket 
+            payload.c_str(), // message data
+            (int)payload.size(), //byte stream to send
+            0); // default flag
         return sent != SOCKET_ERROR;
     }
 
-    // Static thread procedure bridge to member function
+    // create seperate thread for each client 
+    // client till need multiple threads for operating the data
     static DWORD WINAPI clientThreadProc(LPVOID lpParam) {
         ClientContext* ctx = static_cast<ClientContext*>(lpParam);
         ctx->server->handleClient(ctx->socket);
@@ -93,6 +106,8 @@ private:
     }
 
     // Per-client communication worker
+
+    // CLIENT KADUN MESSGAGE GHETLA 
     void handleClient(SOCKET clientSock) {
         char buffer[1024];
         std::string incomplete;
@@ -100,6 +115,8 @@ private:
         int bytesRead = 0;
 
         // Prompt client for username explicitly
+
+        // recieving the username from client 
         sendLine(clientSock, "========================================");
         sendLine(clientSock, "    WELCOME TO MULTI-CLIENT CHATROOM    ");
         sendLine(clientSock, "========================================");
@@ -114,6 +131,8 @@ private:
                 if (!username.empty() && username.back() == '\r') username.pop_back();
                 break;
             }
+            // byte stream recieve karel
+            // and if keli tar socket close hoil
             bytesRead = recv(clientSock, buffer, sizeof(buffer) - 1, 0);
             if (bytesRead <= 0) {
                 closesocket(clientSock);
@@ -122,7 +141,7 @@ private:
             buffer[bytesRead] = '\0';
             incomplete += std::string(buffer, bytesRead);
         }
-
+        // username nai sppecify kela tar missing assign karaichay name 
         if (username.empty()) username = "Anonymous";
 
         // Register client
@@ -138,12 +157,18 @@ private:
         sendLine(clientSock, "--------------------------------------------------");
 
         // 2. Message processing loop
+
+        // message jo alla ahe 
+        // tyla capture kela ahe 
         while (true) {
             bytesRead = recv(clientSock, buffer, sizeof(buffer) - 1, 0);
             if (bytesRead <= 0) break; // Client disconnected or error
-
+            // reading jar band jhali 
+            // so break kela pahije as client is disconnc
             buffer[bytesRead] = '\0';
             incomplete += std::string(buffer, bytesRead);
+
+
 
             size_t pos;
             while ((pos = incomplete.find('\n')) != std::string::npos) {
@@ -151,7 +176,7 @@ private:
                 incomplete.erase(0, pos + 1);
                 if (!line.empty() && line.back() == '\r') line.pop_back();
                 if (line.empty()) continue;
-
+                // \\r mhanje curson beginning la neichi 
                 std::string broadcastMsg = "[" + username + "]: " + line;
                 logger.log(broadcastMsg);
                 broadcast(broadcastMsg); // Broadcast to EVERYONE (including the sender)
@@ -203,10 +228,14 @@ public:
     // Broadcast a message to all connected clients
     void broadcast(const std::string& msg, SOCKET excludeSock = INVALID_SOCKET) {
         EnterCriticalSection(&clientsCs);
+        // saglya clients la messag epathavaicha asel tar iikdun 
+        // asa jail 
         for (auto& pair : clients) {
             // Send to everyone (including sender if excludeSock is INVALID_SOCKET)
             if (pair.first == excludeSock) continue;
             sendLine(pair.first, msg);
+            // sender la return same message avoi dkarnya sathi
+            // rmove the sender
         }
         LeaveCriticalSection(&clientsCs);
     }
