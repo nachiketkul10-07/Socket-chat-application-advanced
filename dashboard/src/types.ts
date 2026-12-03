@@ -1,6 +1,10 @@
 export interface User {
   id: string;
   username: string;
+  displayName?: string;
+  bio?: string;
+  email?: string;
+  hasPin?: boolean;
   isOnline: boolean;
   lastSeenAt?: number;
   avatar?: string;
@@ -24,6 +28,25 @@ export interface Conversation {
   participants?: User[];
 }
 
+export interface LocationPayload {
+  lat: number;
+  lng: number;
+  accuracy?: number;
+  isLive: boolean;
+  liveExpiresAt?: number;
+  isStopped?: boolean;
+  updatedAt?: number;
+}
+
+export interface MessageAttachment {
+  fileName: string;
+  mimeType: string;
+  fileSize: number;
+  category: 'image' | 'document' | 'audio';
+  dataUrl: string;
+  durationSec?: number;
+}
+
 export interface Message {
   id: string;
   conversationId: string;
@@ -35,10 +58,15 @@ export interface Message {
   content?: string;
   createdAt?: number;
   kind?: string;
+  attachment?: MessageAttachment;
+  attachments?: MessageAttachment[];
+  location?: LocationPayload;
   fillable?: FillableMessagePayload;
   isDeleted?: boolean;
   deletedForEveryone?: boolean;
   deletedByUsername?: string;
+  clientTempId?: string;
+  isSending?: boolean;
 }
 
 export interface Notification {

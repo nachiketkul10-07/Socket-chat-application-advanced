@@ -18,7 +18,7 @@
 * **Lead Inventor:** Prof. Vidya Gaikwad
 * **Nationality:** Indian
 * **Designation / Department:** Department of Computer Engineering, Vishwakarma Institute of Technology, Pune
-* **Email ID:** Suvarna.mane@vit.edu
+* **Email ID:** vidya.gaikwad@vit.edu
 * **Phone No:** +91 96890 02340
 * *(Student co-inventors omitted per institutional review guidelines; to be annexed prior to final filing)*
 

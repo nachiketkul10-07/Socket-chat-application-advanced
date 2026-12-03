@@ -148,6 +148,9 @@ function initSchema() {
       id TEXT PRIMARY KEY,
       username TEXT UNIQUE NOT NULL,
       pin_hash TEXT,
+      display_name TEXT,
+      bio TEXT,
+      email TEXT,
       created_at INTEGER NOT NULL,
       last_seen_at INTEGER,
       is_online INTEGER DEFAULT 0
@@ -328,6 +331,12 @@ function initSchema() {
     if (!msgCols.some(c => c.name === 'kind')) {
       db.exec("ALTER TABLE messages ADD COLUMN kind TEXT DEFAULT 'text'");
     }
+    if (!msgCols.some(c => c.name === 'attachment_json')) {
+      db.exec("ALTER TABLE messages ADD COLUMN attachment_json TEXT");
+    }
+    if (!msgCols.some(c => c.name === 'location_json')) {
+      db.exec("ALTER TABLE messages ADD COLUMN location_json TEXT");
+    }
     db.exec("CREATE INDEX IF NOT EXISTS idx_messages_conv_seq ON messages (conversation_id, seq)");
   } catch (e) {}
 
@@ -335,6 +344,15 @@ function initSchema() {
     const userCols = db.prepare("PRAGMA table_info(users)").all();
     if (!userCols.some(c => c.name === 'pin_hash')) {
       db.exec("ALTER TABLE users ADD COLUMN pin_hash TEXT");
+    }
+    if (!userCols.some(c => c.name === 'display_name')) {
+      db.exec("ALTER TABLE users ADD COLUMN display_name TEXT");
+    }
+    if (!userCols.some(c => c.name === 'bio')) {
+      db.exec("ALTER TABLE users ADD COLUMN bio TEXT");
+    }
+    if (!userCols.some(c => c.name === 'email')) {
+      db.exec("ALTER TABLE users ADD COLUMN email TEXT");
     }
   } catch (e) {}
 
@@ -702,6 +720,25 @@ function formatMessageForUser(rawMsg, userId) {
     kind: rawMsg.kind || 'text'
   };
 
+  if (rawMsg.attachment_json && rawMsg.kind !== 'deleted') {
+    try {
+      const parsed = JSON.parse(rawMsg.attachment_json);
+      if (Array.isArray(parsed)) {
+        msgObj.attachments = parsed;
+        if (parsed.length > 0) msgObj.attachment = parsed[0];
+      } else if (parsed && typeof parsed === 'object') {
+        msgObj.attachment = parsed;
+        msgObj.attachments = [parsed];
+      }
+    } catch (e) {}
+  }
+
+  if (rawMsg.location_json && rawMsg.kind !== 'deleted') {
+    try {
+      msgObj.location = JSON.parse(rawMsg.location_json);
+    } catch (e) {}
+  }
+
   if (rawMsg.kind === 'collaborative_fillin') {
     msgObj.fillable = getFillablePayload(rawMsg.id, userId);
   }
@@ -807,6 +844,9 @@ function handleMessage(session, msg) {
     case 'remove_group_member':
     case 'remove_member':         return handleRemoveGroupMember(session, msg);
     case 'leave_group':           return handleLeaveGroup(session, msg);
+    case 'update_profile':        return handleUpdateProfile(session, msg);
+    case 'recording':             return handleRecording(session, msg);
+    case 'update_live_location':  return handleUpdateLiveLocation(session, msg);
     case 'fetch_group_members':   return handleFetchGroupMembers(session, msg);
     case 'typing':                return handleTyping(session, msg);
     case 'delete_message':        return handleDeleteMessage(session, msg);
@@ -918,7 +958,15 @@ function handleAuth(session, msg) {
   // Dual protocol response: auth_success (dashboard) AND auth_ok (recovery test suite)
   sendLine(socket, {
     type: 'auth_success',
-    user: { id: user.id, username: user.username, isOnline: true },
+    user: {
+      id: user.id,
+      username: user.username,
+      displayName: user.display_name || '',
+      bio: user.bio || '',
+      email: user.email || '',
+      hasPin: Boolean(user.pin_hash),
+      isOnline: true
+    },
     sessionGeneration: nextGen
   });
 
@@ -992,7 +1040,7 @@ function handleDeleteMessage(session, msg) {
     }
 
     const now = ts();
-    db.prepare("UPDATE messages SET text = '🚫 This message was deleted', kind = 'deleted' WHERE id = ?").run(messageId);
+    db.prepare("UPDATE messages SET text = '🚫 This message was deleted', kind = 'deleted', attachment_json = NULL, location_json = NULL WHERE id = ?").run(messageId);
 
     if (rawMsg.kind === 'collaborative_fillin') {
       db.prepare("UPDATE collaborative_messages SET status = 'cancelled', updated_at = ? WHERE message_id = ?").run(now, messageId);
@@ -1014,7 +1062,71 @@ function handleSendMessage(session, msg) {
   const conversationId = msg.conversationId;
   const text = (msg.text || msg.content || '').trim();
 
-  if (!conversationId || !text || text.length > 4000) {
+  const rawList = [];
+  if (Array.isArray(msg.attachments)) {
+    rawList.push(...msg.attachments);
+  } else if (msg.attachment && typeof msg.attachment === 'object') {
+    rawList.push(msg.attachment);
+  }
+
+  if (rawList.length > 5) {
+    sendError(socket, 'Maximum 5 attachments allowed per message');
+    return;
+  }
+
+  const cleanAttachments = [];
+  let totalDataLen = 0;
+  for (const rawAtt of rawList) {
+    if (!rawAtt || typeof rawAtt !== 'object') continue;
+    const fileName = String(rawAtt.fileName || '').trim().slice(0, 255);
+    const mimeType = String(rawAtt.mimeType || 'application/octet-stream').trim().slice(0, 128);
+    const fileSize = Number(rawAtt.fileSize || 0);
+    const dataUrl = typeof rawAtt.dataUrl === 'string' ? rawAtt.dataUrl : '';
+
+    if (!fileName || !dataUrl.startsWith('data:') || fileSize <= 0 || fileSize > 5 * 1024 * 1024 || dataUrl.length > 8 * 1024 * 1024) {
+      sendError(socket, 'Invalid attachment or file exceeds 5 MB limit');
+      return;
+    }
+    totalDataLen += dataUrl.length;
+    if (totalDataLen > 16 * 1024 * 1024) {
+      sendError(socket, 'Total attachment payload too large');
+      return;
+    }
+
+    const category = mimeType.startsWith('image/')
+      ? 'image'
+      : (mimeType.startsWith('audio/') ? 'audio' : 'document');
+    const durationSec = typeof rawAtt.durationSec === 'number' ? Math.max(0, Math.round(rawAtt.durationSec)) : undefined;
+    cleanAttachments.push({
+      fileName,
+      mimeType,
+      fileSize,
+      category,
+      dataUrl,
+      ...(durationSec !== undefined ? { durationSec } : {})
+    });
+  }
+
+  let cleanLocation = null;
+  if (msg.location && typeof msg.location === 'object') {
+    const lat = Number(msg.location.lat);
+    const lng = Number(msg.location.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      sendError(socket, 'Invalid location coordinates');
+      return;
+    }
+    cleanLocation = {
+      lat,
+      lng,
+      accuracy: typeof msg.location.accuracy === 'number' ? Math.round(msg.location.accuracy) : undefined,
+      isLive: Boolean(msg.location.isLive),
+      liveExpiresAt: typeof msg.location.liveExpiresAt === 'number' ? msg.location.liveExpiresAt : undefined,
+      isStopped: Boolean(msg.location.isStopped),
+      updatedAt: ts()
+    };
+  }
+
+  if (!conversationId || (!text && cleanAttachments.length === 0 && !cleanLocation) || text.length > 4000) {
     sendError(socket, 'Invalid message');
     return;
   }
@@ -1027,11 +1139,14 @@ function handleSendMessage(session, msg) {
   const msgId = generateId('msg');
   const seq = allocateSeq(conversationId);
   const now = ts();
+  const kind = cleanLocation ? 'location' : (cleanAttachments.length > 0 ? cleanAttachments[0].category : 'text');
+  const attachmentJson = cleanAttachments.length > 0 ? JSON.stringify(cleanAttachments) : null;
+  const locationJson = cleanLocation ? JSON.stringify(cleanLocation) : null;
 
   db.prepare(`
-    INSERT INTO messages (id, conversation_id, from_user_id, text, timestamp, seq, kind)
-    VALUES (?, ?, ?, ?, ?, ?, 'text')
-  `).run(msgId, conversationId, session.userId, text, now, seq);
+    INSERT INTO messages (id, conversation_id, from_user_id, text, timestamp, seq, kind, attachment_json, location_json)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(msgId, conversationId, session.userId, text, now, seq, kind, attachmentJson, locationJson);
 
   const messageObj = {
     type: 'message',
@@ -1044,10 +1159,67 @@ function handleSendMessage(session, msg) {
     timestamp: now,
     createdAt: now,
     seq,
-    kind: 'text'
+    kind,
+    ...(msg.clientTempId ? { clientTempId: msg.clientTempId } : {}),
+    ...(cleanAttachments.length > 0 ? { attachment: cleanAttachments[0], attachments: cleanAttachments } : {}),
+    ...(cleanLocation ? { location: cleanLocation } : {})
   };
 
   broadcastToConversation(conversationId, messageObj);
+}
+
+function handleRecording(session, msg) {
+  const conversationId = msg.conversationId;
+  if (!conversationId) return;
+  if (conversationId !== 'public_general' && !isMember(session.userId, conversationId)) return;
+
+  broadcastToConversation(conversationId, {
+    type: 'recording',
+    conversationId,
+    userId: session.userId,
+    username: session.username,
+    isRecording: Boolean(msg.isRecording)
+  }, session.userId);
+}
+
+function handleUpdateLiveLocation(session, msg) {
+  const { socket } = session;
+  const messageId = msg.messageId;
+  const conversationId = msg.conversationId;
+  if (!messageId || !conversationId) return;
+
+  const rawMsg = db.prepare('SELECT * FROM messages WHERE id = ?').get(messageId);
+  if (!rawMsg || rawMsg.from_user_id !== session.userId || rawMsg.kind !== 'location') {
+    sendError(socket, 'Unauthorized live location update');
+    return;
+  }
+
+  let existingLoc = {};
+  try {
+    existingLoc = JSON.parse(rawMsg.location_json || '{}');
+  } catch (e) {}
+
+  const lat = msg.lat !== undefined ? Number(msg.lat) : existingLoc.lat;
+  const lng = msg.lng !== undefined ? Number(msg.lng) : existingLoc.lng;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+  const updatedLoc = {
+    ...existingLoc,
+    lat,
+    lng,
+    accuracy: typeof msg.accuracy === 'number' ? Math.round(msg.accuracy) : existingLoc.accuracy,
+    isStopped: msg.isStopped !== undefined ? Boolean(msg.isStopped) : Boolean(existingLoc.isStopped),
+    updatedAt: ts()
+  };
+
+  db.prepare('UPDATE messages SET location_json = ? WHERE id = ?').run(JSON.stringify(updatedLoc), messageId);
+
+  broadcastToConversation(conversationId, {
+    type: 'live_location_updated',
+    messageId,
+    conversationId,
+    location: updatedLoc
+  });
 }
 
 function handleFetchConversations(session) {
@@ -1070,6 +1242,26 @@ function handleFetchConversations(session) {
     }
 
     const lastMsg = db.prepare('SELECT * FROM messages WHERE conversation_id = ? AND id NOT IN (SELECT message_id FROM deleted_messages_for_me WHERE user_id = ?) ORDER BY seq DESC, timestamp DESC LIMIT 1').get(conv.id, session.userId);
+    let lastPreview = lastMsg ? lastMsg.text : null;
+    if (lastMsg && !lastPreview && lastMsg.location_json) {
+      try {
+        const loc = JSON.parse(lastMsg.location_json);
+        lastPreview = loc.isLive && !loc.isStopped ? '📍 Live Location' : '📍 Shared Location';
+      } catch (e) {}
+    }
+    if (lastMsg && !lastPreview && lastMsg.attachment_json) {
+      try {
+        const parsed = JSON.parse(lastMsg.attachment_json);
+        const list = Array.isArray(parsed) ? parsed : [parsed];
+        if (list.length === 1) {
+          lastPreview = list[0].category === 'image'
+            ? `🖼️ ${list[0].fileName}`
+            : (list[0].category === 'audio' ? '🎤 Voice message' : `📄 ${list[0].fileName}`);
+        } else if (list.length > 1) {
+          lastPreview = `📎 ${list.length} attachments`;
+        }
+      } catch (e) {}
+    }
 
     return {
       id: conv.id,
@@ -1077,7 +1269,7 @@ function handleFetchConversations(session) {
       name: displayName,
       creatorId: conv.creator_id,
       createdAt: conv.created_at,
-      lastMessage: lastMsg ? lastMsg.text : null,
+      lastMessage: lastPreview,
       lastMessageTime: lastMsg ? lastMsg.timestamp : null,
       lastMessageFrom: lastMsg ? lastMsg.from_user_id : null,
       unreadCount: 0
@@ -1121,15 +1313,92 @@ function handleFetchHistory(session, msg) {
 
 function handleFetchUsers(session) {
   const { socket } = session;
-  const allUsers = db.prepare('SELECT id, username, is_online, last_seen_at FROM users').all()
+  const allUsers = db.prepare('SELECT id, username, display_name, bio, email, is_online, last_seen_at FROM users').all()
     .map(u => ({
       id: u.id,
       username: u.username,
+      displayName: u.display_name || '',
+      bio: u.bio || '',
+      email: u.email || '',
       isOnline: Boolean(u.is_online),
       lastSeenAt: u.last_seen_at
     }));
 
   sendLine(socket, { type: 'users', users: allUsers });
+}
+
+function handleUpdateProfile(session, msg) {
+  const { socket } = session;
+  const user = getUserById(session.userId);
+  if (!user) {
+    sendLine(socket, { type: 'profile_update_failed', error: 'User not found' });
+    return;
+  }
+
+  const newUsername = (msg.username !== undefined ? String(msg.username) : user.username).trim();
+  const displayName = (msg.displayName !== undefined ? String(msg.displayName) : (user.display_name || '')).trim().slice(0, 80);
+  const bio = (msg.bio !== undefined ? String(msg.bio) : (user.bio || '')).trim().slice(0, 200);
+  const email = (msg.email !== undefined ? String(msg.email) : (user.email || '')).trim().slice(0, 120);
+  const currentPin = msg.currentPin !== undefined && msg.currentPin !== null ? String(msg.currentPin).trim() : '';
+  const newPin = msg.newPin !== undefined && msg.newPin !== null ? String(msg.newPin).trim() : '';
+
+  if (!newUsername || newUsername.length > 50) {
+    sendLine(socket, { type: 'profile_update_failed', error: 'Username must be between 1 and 50 characters.' });
+    return;
+  }
+
+  const conflict = getUserByUsername(newUsername);
+  if (conflict && conflict.id !== user.id) {
+    sendLine(socket, { type: 'profile_update_failed', error: `Username "${newUsername}" is already taken.` });
+    return;
+  }
+
+  let updatedPinHash = user.pin_hash;
+  if (newPin) {
+    if (newPin.length < 4 || newPin.length > 8) {
+      sendLine(socket, { type: 'profile_update_failed', error: 'New Security PIN must be 4-8 characters.' });
+      return;
+    }
+    if (user.pin_hash && !verifyPin(currentPin, user.pin_hash)) {
+      sendLine(socket, { type: 'profile_update_failed', error: 'Current Security PIN is incorrect.' });
+      return;
+    }
+    updatedPinHash = hashPin(newPin);
+  }
+
+  db.prepare(`
+    UPDATE users
+    SET username = ?, display_name = ?, bio = ?, email = ?, pin_hash = ?
+    WHERE id = ?
+  `).run(newUsername, displayName, bio, email, updatedPinHash, user.id);
+
+  session.username = newUsername;
+  const updatedUserObj = {
+    id: user.id,
+    username: newUsername,
+    displayName,
+    bio,
+    email,
+    hasPin: Boolean(updatedPinHash),
+    isOnline: true
+  };
+
+  sendLine(socket, {
+    type: 'profile_updated',
+    user: updatedUserObj
+  });
+
+  broadcast({
+    type: 'user_updated',
+    user: {
+      id: user.id,
+      username: newUsername,
+      displayName,
+      bio,
+      email,
+      isOnline: true
+    }
+  });
 }
 
 function handleFetchNotifications(session) {

@@ -26,7 +26,9 @@ export const DeleteMessageModal: React.FC<DeleteMessageModalProps> = ({
 
   const previewSnippet = message.kind === 'collaborative_fillin' || message.fillable
     ? `📋 Live Collaborative Message (${message.fillable?.introText || 'Interactive Form'})`
-    : (message.text || message.content || 'Message');
+    : (message.attachment
+        ? `${message.attachment.category === 'image' ? '🖼️' : '📄'} ${message.attachment.fileName}${message.text ? ` — ${message.text}` : ''}`
+        : (message.text || message.content || 'Message'));
 
   return (
     <div className="modal-overlay" onClick={onClose}>

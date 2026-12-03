@@ -80,7 +80,7 @@ export const EditDetailModal: React.FC<EditDetailModalProps> = ({
               <label style={{ fontSize: '12px', color: '#94a3b8', marginBottom: '6px', display: 'block' }}>
                 Field / Topic:
               </label>
-              <div style={{ color: '#f8fafc', fontWeight: 600, fontSize: '14px' }}>
+              <div className="edit-detail-field-title">
                 {field.label}
               </div>
             </div>

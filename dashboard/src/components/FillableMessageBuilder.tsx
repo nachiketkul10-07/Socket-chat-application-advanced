@@ -199,36 +199,18 @@ export const FillableMessageBuilder: React.FC<FillableMessageBuilderProps> = ({
         </div>
 
         {/* Mode Selector Tabs */}
-        <div style={{ display: 'flex', borderBottom: '1px solid #30363d', padding: '0 18px', background: '#161b22' }}>
+        <div className="builder-mode-tabs">
           <button
             type="button"
+            className={`builder-mode-tab ${mode === 'freeform' ? 'active' : ''}`}
             onClick={() => setMode('freeform')}
-            style={{
-              padding: '10px 16px',
-              background: 'transparent',
-              border: 'none',
-              borderBottom: mode === 'freeform' ? '2px solid #58a6ff' : '2px solid transparent',
-              color: mode === 'freeform' ? '#58a6ff' : '#8b949e',
-              fontWeight: 600,
-              fontSize: '13px',
-              cursor: 'pointer'
-            }}
           >
             ⚡ Simple / Freeform Appends (Recommended)
           </button>
           <button
             type="button"
+            className={`builder-mode-tab ${mode === 'structured' ? 'active' : ''}`}
             onClick={() => setMode('structured')}
-            style={{
-              padding: '10px 16px',
-              background: 'transparent',
-              border: 'none',
-              borderBottom: mode === 'structured' ? '2px solid #58a6ff' : '2px solid transparent',
-              color: mode === 'structured' ? '#58a6ff' : '#8b949e',
-              fontWeight: 600,
-              fontSize: '13px',
-              cursor: 'pointer'
-            }}
           >
             📑 Pre-defined Form Fields
           </button>
@@ -251,18 +233,18 @@ export const FillableMessageBuilder: React.FC<FillableMessageBuilderProps> = ({
             </div>
 
             {mode === 'freeform' ? (
-              <div style={{ background: '#0d1117', border: '1px solid #30363d', borderRadius: '10px', padding: '16px' }}>
-                <div style={{ fontSize: '13px', color: '#58a6ff', fontWeight: 600, marginBottom: '6px' }}>
+              <div className="builder-freeform-box">
+                <div className="builder-info-title">
                   💡 How this works:
                 </div>
-                <div style={{ fontSize: '12px', color: '#8b949e', lineHeight: '1.6', marginBottom: '14px' }}>
+                <div className="builder-info-list">
                   • The message appears as a normal chat bubble in the conversation.<br />
                   • Permitted participants can click <strong>➕ Append Detail</strong> or right-click to add details.<br />
                   • <strong>Only you (creator) will see who contributed which detail.</strong> Other participants will see data without contributor names.
                 </div>
 
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label style={{ fontSize: '12px', color: '#f0f6fc', fontWeight: 600, marginBottom: '8px', display: 'block' }}>
+                  <label className="builder-assign-label">
                     Who can append details to this message?
                   </label>
                   <div className="radio-group" style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', marginBottom: '12px' }}>
